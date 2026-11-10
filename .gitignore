@@ -27,6 +27,9 @@ dist-ssr
 *.sw?
 
 build/
+# ícones do MSIX são versionados (npm run icons); a saída do electron-builder não
+!desktop/build/
+release/
 .wrangler/
 .mp-integrate-progress.md
 server/license/.data/

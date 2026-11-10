@@ -1,0 +1,17 @@
+{
+  "appId": "com.pulseplayer.app",
+  "productName": "Pulse Player",
+  "directories": { "output": "release", "buildResources": "desktop/build" },
+  "files": ["dist/**", "desktop/main.cjs", "desktop/preload.cjs", "desktop/rules.cjs", "package.json", "!node_modules/**"],
+  "publish": null,
+  "win": { "target": [{ "target": "appx", "arch": ["x64"] }] },
+  "appx": {
+    "applicationId": "PulsePlayer",
+    "identityName": "PROVISORIO.PulsePlayer",
+    "publisher": "CN=PROVISORIO-PARTNER-CENTER",
+    "publisherDisplayName": "Pulse Player",
+    "displayName": "Pulse Player",
+    "backgroundColor": "#0B0F0C",
+    "languages": ["pt-BR"]
+  }
+}

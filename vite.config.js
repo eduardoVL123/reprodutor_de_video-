@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { devCorsProxy } from './scripts/dev-cors-proxy.mjs'
 import { tvClassicScript } from './scripts/tv-classic-script.mjs'
+import { desktopCsp } from './scripts/desktop-csp.mjs'
 
 /** Build com servidor de licença e sem a chave pública: o app aceitaria qualquer resposta (hosts falso libera tudo). */
 function requireLicenseKey() {
@@ -21,7 +22,7 @@ export default defineConfig({
   // Caminhos relativos: obrigatório para empacotar em .wgt (Tizen) e .ipk (webOS),
   // que carregam o app via file:// e não a partir da raiz de um domínio.
   base: './',
-  plugins: [vue(), devCorsProxy(), tvClassicScript(), requireLicenseKey()],
+  plugins: [vue(), devCorsProxy(), tvClassicScript(), requireLicenseKey(), desktopCsp()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,0 +1,49 @@
+name: App de PC (Microsoft Store)
+
+# RFC-027. Só gera o .appx; lint e testes já rodam no build-apk.yml. Sem segredos: a Store assina o pacote.
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ main, master ]
+    paths: [ 'desktop/**', 'package.json', 'package-lock.json', '.github/workflows/build-desktop.yml' ]
+  pull_request:
+    branches: [ main, master ]
+    paths: [ 'desktop/**', 'package.json', 'package-lock.json', '.github/workflows/build-desktop.yml' ]
+  workflow_dispatch:
+
+jobs:
+  appx:
+    name: Pacote MSIX
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Build web + .appx
+        run: npm run desktop:build
+        env:
+          VITE_DESKTOP_BUILD: '1'
+          # Versão da loja: sem preço nem pagamento dentro do app (mesma regra da Play, RFC-018 D4).
+          VITE_LICENSE_STORE_BUILD: '1'
+          VITE_DEMO_PLAYLIST_URL: ${{ vars.PULSE_DEMO_PLAYLIST_URL }}
+          VITE_PAIR_BASE_URL: ${{ vars.PULSE_PAIR_BASE_URL }}
+          VITE_LICENSE_BASE_URL: ${{ vars.PULSE_LICENSE_BASE_URL }}
+          VITE_LICENSE_PUBLIC_KEY: ${{ vars.PULSE_LICENSE_PUBLIC_KEY }}
+
+      - name: Enviar .appx
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-player-appx
+          path: release/*.appx
+          if-no-files-found: error
