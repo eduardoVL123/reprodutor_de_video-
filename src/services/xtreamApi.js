@@ -94,6 +94,9 @@ function baseFromFinalUrl(finalUrl, requestedBase) {
 function isTransportFailure(err) {
   if (!err) return false
   if (err.code === ERROR_CODES.CORS_OR_NETWORK_ERROR) return true
+  // https que nem responde (porta 443 fechada em silêncio, visto em ystarte.top em 2026-11-10): o painel só existe
+  // em http. Sem isto, a lista que abre em qualquer outro app dava "servidor demorou mais de 15s".
+  if (err.code === ERROR_CODES.TIMEOUT_ERROR) return true
   // 525/526 do Cloudflare: o servidor de origem não tem TLS (ou o certificado é inválido); é o https que não existe,
   // como um certificado quebrado, e não um painel sobrecarregado.
   return err.code === ERROR_CODES.HTTP_ERROR && (err.status === 525 || err.status === 526)
