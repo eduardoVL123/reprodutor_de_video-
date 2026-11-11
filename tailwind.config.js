@@ -36,6 +36,8 @@ const flexGapFallback = plugin(({ matchUtilities, theme }) => {
 const phoneVariant = plugin(({ addVariant }) => {
   addVariant('phone', 'html.is-phone &')
   addVariant('phone-portrait', '@media (orientation: portrait) { html.is-phone & }')
+  // `desktop:` só no app de PC (html.is-desktop, src/utils/compat.js).
+  addVariant('desktop', 'html.is-desktop &')
 })
 
 /** @type {import('tailwindcss').Config} */

@@ -30,6 +30,7 @@ async function loadMain({ lock = true } = {}) {
   }
   let ready
   const app = on({
+    commandLine: { appendSwitch: vi.fn() },
     requestSingleInstanceLock: () => lock,
     whenReady: vi.fn(() => (ready = Promise.resolve())),
     quit: vi.fn(),
@@ -50,6 +51,13 @@ async function loadMain({ lock = true } = {}) {
   await ready
   return { app, win, ses }
 }
+
+describe('app de PC: listas http continuam em http', () => {
+  it('desliga a troca automática http→https pelo registro DNS HTTPS (Cloudflare): sem isso a lista dava 525/522', async () => {
+    const { app } = await loadMain()
+    expect(app.commandLine.appendSwitch).toHaveBeenCalledWith('disable-features', 'UseDnsHttpsSvcb')
+  })
+})
 
 describe('app de PC: uma janela só', () => {
   it('segunda cópia do app sai na hora (duas janelas brigariam pelo mesmo IndexedDB)', async () => {

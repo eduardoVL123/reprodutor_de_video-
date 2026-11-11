@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 
 const jsonResponse = (body, init) => new Response(JSON.stringify(body), init)
 
@@ -44,6 +44,47 @@ describe('xtreamApi — apiRequest e fallback para http', () => {
     const { data } = await apiRequest('https://srv.test', { username: 'u', password: 'p' })
 
     expect(data.user_info.auth).toBe(1)
+  })
+})
+
+describe('xtreamApi — falha passageira da Cloudflare (520–524)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('repete uma vez e segue quando a segunda dá certo (o usuário nem vê o erro)', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn(async () => (++calls === 1 ? jsonResponse({}, { status: 522 }) : jsonResponse({ user_info: { auth: 1 } }))))
+    const { apiRequest } = await import('@/services/xtreamApi')
+
+    const pending = apiRequest('http://srv.test', { username: 'u', password: 'p' })
+    await vi.advanceTimersByTimeAsync(2000)
+    const { data } = await pending
+
+    expect(data.user_info.auth).toBe(1)
+    expect(calls).toBe(2)
+    vi.useRealTimers()
+  })
+
+  it('não repete erro que não é passageiro (500, 401) nem fica em laço (só 1 repetição)', async () => {
+    vi.useFakeTimers()
+    for (const [status, expected] of [[500, 1], [401, 1], [524, 2]]) {
+      const fetchMock = vi.fn(async () => jsonResponse({}, { status }))
+      vi.stubGlobal('fetch', fetchMock)
+      const { apiRequest } = await import('@/services/xtreamApi')
+      const pending = apiRequest('http://srv.test', { username: 'u', password: 'p' }).catch((e) => e)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(await pending).toMatchObject({ code: 'HTTP_ERROR' })
+      expect(fetchMock).toHaveBeenCalledTimes(expected)
+    }
+    vi.useRealTimers()
+  })
+})
+
+describe('xtreamErrors — mensagens', () => {
+  it('tempo esgotado não culpa a internet do usuário', async () => {
+    const { XtreamError, ERROR_CODES } = await import('@/services/xtreamErrors')
+    const msg = new XtreamError(ERROR_CODES.TIMEOUT_ERROR, { timeoutSec: 15 }).message
+    expect(msg).toBe('O servidor da sua lista não respondeu em 15s. Pode ser instabilidade do provedor; tente de novo em alguns minutos.')
   })
 })
 

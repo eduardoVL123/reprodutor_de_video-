@@ -17,6 +17,7 @@ import GridItem from '@/components/GridItem.vue'
 import MediaDetailsModal from '@/components/MediaDetailsModal.vue'
 import { registerBackHandler, registerKeyHandler, isEditingTextField, focusFirstIn, enterInputEditMode } from '@/utils/spatialNavigation'
 import { useFormFactor } from '@/composables/useFormFactor'
+import { isDesktopApp } from '@/services/netEnv'
 
 /**
  * Busca para TV (RFC-013): teclado na tela operado pelo D-Pad, sugestões e
@@ -300,7 +301,8 @@ onMounted(() => {
   cleanupKey = registerKeyHandler(onSearchKey)
   window.addEventListener('keydown', onTypingKey)
   // Celular em pé: abrir a aba já sobe o teclado do aparelho (não há teclado na tela).
-  nextTick(() => (isPhonePortrait.value ? enterInputEditMode(document.getElementById('search-input')) : focusLastKey()))
+  // PC (RFC-027): teclado físico, sem teclado na tela: o campo já abre para digitar, como no celular em pé.
+  nextTick(() => (isPhonePortrait.value || isDesktopApp() ? enterInputEditMode(document.getElementById('search-input')) : focusLastKey()))
 })
 
 onBeforeUnmount(() => {
@@ -329,9 +331,9 @@ onBeforeUnmount(() => {
           placeholder="Buscar filmes, séries e canais"
         />
       </div>
-      <p class="mt-2 text-tv-sm text-neutral-500 phone:hidden">Use as letras abaixo ou aperte OK no campo para abrir o teclado do aparelho</p>
+      <p class="mt-2 text-tv-sm text-neutral-500 phone:hidden desktop:hidden">Use as letras abaixo ou aperte OK no campo para abrir o teclado do aparelho</p>
 
-      <div class="mt-5 space-y-2.5 phone:hidden">
+      <div class="mt-5 space-y-2.5 phone:hidden desktop:hidden">
         <div
           v-for="(row, r) in KEYBOARD_ROWS"
           :key="'kb-row-' + r"

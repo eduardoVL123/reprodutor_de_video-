@@ -35,4 +35,6 @@ export function applyCompatClasses(
 ) {
   if (!flexGapSupported()) root.classList.add('no-flex-gap')
   if (isPhone(ua, touchPoints)) root.classList.add('is-phone')
+  // App de PC (RFC-027): teclado e mouse, sem controle remoto; `desktop:hidden` esconde as dicas de TV.
+  if (typeof window !== 'undefined' && window.pulseDesktop) root.classList.add('is-desktop')
 }

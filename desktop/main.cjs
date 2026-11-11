@@ -4,6 +4,10 @@ const { execFile } = require('node:child_process')
 const path = require('node:path')
 const { withCors, isAppUrl, externalUrl, parseMachineGuid } = require('./rules.cjs')
 
+// Domínios na Cloudflare publicam registro DNS HTTPS, e o Chromium troca http:// por https:// sozinho ao vê-lo.
+// Muitos painéis não têm https (a Cloudflare devolve 525/522): a lista que abre no APK e na TV falhava no PC.
+app.commandLine.appendSwitch('disable-features', 'UseDnsHttpsSvcb')
+
 const PARTITION = 'persist:pulse'
 const INDEX = path.join(__dirname, '..', 'dist', 'index.html')
 

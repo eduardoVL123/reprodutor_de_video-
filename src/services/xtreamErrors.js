@@ -49,7 +49,7 @@ function buildUserMessage(code, ctx) {
       }
       return `O servidor recusou o pedido (erro ${ctx.status || '?'}). Confira o endereço da lista.`
     case ERROR_CODES.TIMEOUT_ERROR:
-      return `O servidor demorou mais de ${ctx.timeoutSec || '?'}s para responder. Confira sua internet e tente de novo.`
+      return `O servidor da sua lista não respondeu em ${ctx.timeoutSec || '?'}s. Pode ser instabilidade do provedor; tente de novo em alguns minutos.`
     case ERROR_CODES.CORS_OR_NETWORK_ERROR:
       return 'Não foi possível falar com o servidor. Confira sua internet e o endereço da lista; o servidor pode estar fora do ar.'
     case ERROR_CODES.SAVED_DATA_UNREADABLE:

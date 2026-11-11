@@ -5,6 +5,7 @@ import { useLicenseStore } from '@/stores/licenseStore'
 import { isLicenseEnabled, isStoreBuild, plansPageUrl, privacyPageUrl, sendListPageUrl } from '@/services/licenseApi'
 import { canExitApp, exitApp, openExternal } from '@/services/platform'
 import { isPhone } from '@/utils/compat'
+import { isDesktopApp } from '@/services/netEnv'
 
 /**
  * Aba Conta: tudo do usuário num lugar só (perfil, assinatura, lista, Favoritos, diagnóstico, sair). No celular
@@ -21,12 +22,12 @@ const emit = defineEmits(['navigate', 'manage-lists', 'switch-profile', 'diagnos
 const license = useLicenseStore()
 const licensed = isLicenseEnabled()
 const showExit = canExitApp()
-/** A TV não tem navegador: os links externos (renovar, site, privacidade) só existem no celular. */
-const onPhone = isPhone()
+/** A TV não tem navegador: os links externos (renovar, site, privacidade) só existem no celular e no PC. */
+const hasBrowser = isPhone() || isDesktopApp()
 const profileColor = computed(() => props.profile.color || PROFILE_COLORS[0])
-const siteUrl = computed(() => (onPhone ? sendListPageUrl(license.code) : ''))
-const privacyUrl = onPhone ? privacyPageUrl() : ''
-const renewUrl = computed(() => (onPhone && licensed && !isStoreBuild() && license.code ? plansPageUrl(license.code) : ''))
+const siteUrl = computed(() => (hasBrowser ? sendListPageUrl(license.code) : ''))
+const privacyUrl = hasBrowser ? privacyPageUrl() : ''
+const renewUrl = computed(() => (hasBrowser && licensed && !isStoreBuild() && license.code ? plansPageUrl(license.code) : ''))
 
 const fmtDate = (ms) => new Date(ms).toLocaleDateString('pt-BR')
 const status = computed(() => {

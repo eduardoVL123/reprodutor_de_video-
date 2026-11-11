@@ -65,6 +65,19 @@ describe('useVideoEngine — travamento no meio do episódio', () => {
     engine.destroyEngine()
   })
 
+  it('pulou para o meio e o servidor demorou: reconecta no ponto do PULO, não volta para onde estava antes', async () => {
+    const { engine, video, state } = await startEpisodeAt(20)
+
+    state.time = 60 * 60 // usuário pula para o minuto 60
+    video.dispatchEvent(new Event('seeking'))
+    await vi.advanceTimersByTimeAsync(15000) // o servidor não manda nada do novo ponto
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    expect(state.srcHistory[state.srcHistory.length - 1]).toBe(EPISODE.primaryUrl)
+    expect(Math.abs(state.time - 3600)).toBeLessThan(2)
+    engine.destroyEngine()
+  })
+
   it('não reconecta enquanto o arquivo ainda está chegando (rede lenta): reconectar jogaria fora o download', async () => {
     const { engine, video, state } = await startEpisodeAt(20)
 
