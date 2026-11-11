@@ -27,7 +27,15 @@ não há certificado nosso.
   `package.json` juntos (o teste `tests/desktopPackage.test.js` falha se divergirem).
 
 ## Testar antes de enviar
+- `npm run desktop` e `npm run desktop:build` usam `--mode desktop`: licença, pareamento, versão da loja (sem preço) e
+  CSP vêm de `desktop/build-env.json`, igual no CI. Trocou URL ou chave no GitHub (`vars.PULSE_*`)? Atualize esse arquivo.
 - Local: `npm run desktop` abre o app sem pacote.
 - O `makeappx.exe` que o electron-builder baixa pode ser bloqueado pelo Windows (Smart App Control: `spawn UNKNOWN`).
-  Nesse caso use o `.appx` do CI, ou `npx electron-builder --win dir --config desktop/electron-builder.json` e abra
-  `release/win-unpacked/Pulse Player.exe`.
+  O `release/__appx-x64/` (manifesto + `mapping.txt`) fica pronto mesmo assim; empacote com o `makeappx` do Windows
+  SDK, que não é bloqueado (bash):
+  `"/c/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64/makeappx.exe" pack //o //f release/__appx-x64/mapping.txt //p "release/Pulse Player 2.4.0.appx"`
+- Instalar sem assinatura (precisa do **Modo de Desenvolvedor** ligado em Configurações → Sistema → Para
+  desenvolvedores), PowerShell:
+  `& "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\makeappx.exe" unpack /o /p "release\Pulse Player 2.4.0.appx" /d release\layout`
+  e depois `Add-AppxPackage -Register release\layout\AppxManifest.xml`. Remover: `Get-AppxPackage *PulsePlayer* | Remove-AppxPackage`.
+- Antes do envio: **Windows App Certification Kit** (`appcert.exe`, já instalado com o SDK) sobre o `.appx`.

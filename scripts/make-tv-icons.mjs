@@ -165,7 +165,8 @@ const OUTPUTS = [
     [`${RES}/drawable-port-${name}/splash.png`, { width: h, height: w, boxScale: SPLASH_BOX }],
   ]),
   [`${RES}/drawable/splash.png`, { width: 480, height: 320, boxScale: SPLASH_BOX }],
-  // App de PC na Microsoft Store (RFC-027): blocos do MSIX.
+  // App de PC na Microsoft Store (RFC-027): ícone do .exe/janela e blocos do MSIX.
+  ['desktop/build/icon.png', { width: 256, height: 256 }],
   ['desktop/build/appx/StoreLogo.png', { width: 50, height: 50 }],
   ['desktop/build/appx/Square44x44Logo.png', { width: 44, height: 44 }],
   ['desktop/build/appx/Square150x150Logo.png', { width: 150, height: 150 }],

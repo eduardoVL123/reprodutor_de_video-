@@ -24,8 +24,8 @@
     "build:tizen": "vite build && node scripts/package-tv.mjs tizen",
     "build:webos": "vite build && node scripts/package-tv.mjs webos",
     "icons": "node scripts/make-tv-icons.mjs",
-    "desktop": "vite build && electron desktop/main.cjs",
-    "desktop:build": "vite build && electron-builder --win appx --config desktop/electron-builder.json"
+    "desktop": "vite build --mode desktop && electron desktop/main.cjs",
+    "desktop:build": "vite build --mode desktop && electron-builder --win appx --config desktop/electron-builder.json"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

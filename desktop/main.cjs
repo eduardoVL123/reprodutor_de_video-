@@ -64,17 +64,42 @@ function createWindow() {
     }
   })
 
+  // Página caiu (memória, GPU): recarrega em vez de deixar a janela preta; até 3 vezes, para não entrar em laço.
+  let crashes = 0
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit' && ++crashes <= 3) win.reload()
+  })
+
   win.loadFile(INDEX)
   return win
+}
+
+/** Só a tela cheia do player; câmera, microfone, localização, notificações etc. ficam negados. */
+function lockPermissions(ses) {
+  ses.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'fullscreen'))
+  ses.setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen')
 }
 
 ipcMain.handle('pulse:machineId', () => machineGuid())
 ipcMain.on('pulse:exit', () => app.quit())
 
-app.whenReady().then(() => {
-  allowCors(session.fromPartition(PARTITION))
-  createWindow()
-})
+// Uma cópia só: duas janelas brigariam pelo mesmo IndexedDB (listas e licença) da sessão persist:pulse.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  let mainWindow = null
+  app.on('second-instance', () => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+  app.whenReady().then(() => {
+    const ses = session.fromPartition(PARTITION)
+    allowCors(ses)
+    lockPermissions(ses)
+    mainWindow = createWindow()
+  })
+}
 
 app.on('window-all-closed', () => app.quit())
 

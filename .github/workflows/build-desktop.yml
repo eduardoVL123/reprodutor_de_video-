@@ -30,16 +30,9 @@ jobs:
       - name: Dependências
         run: npm ci
 
+      # Variáveis (licença, versão da loja sem preço, CSP) vêm do desktop/build-env.json pelo --mode desktop.
       - name: Build web + .appx
         run: npm run desktop:build
-        env:
-          VITE_DESKTOP_BUILD: '1'
-          # Versão da loja: sem preço nem pagamento dentro do app (mesma regra da Play, RFC-018 D4).
-          VITE_LICENSE_STORE_BUILD: '1'
-          VITE_DEMO_PLAYLIST_URL: ${{ vars.PULSE_DEMO_PLAYLIST_URL }}
-          VITE_PAIR_BASE_URL: ${{ vars.PULSE_PAIR_BASE_URL }}
-          VITE_LICENSE_BASE_URL: ${{ vars.PULSE_LICENSE_BASE_URL }}
-          VITE_LICENSE_PUBLIC_KEY: ${{ vars.PULSE_LICENSE_PUBLIC_KEY }}
 
       - name: Enviar .appx
         uses: actions/upload-artifact@v4
