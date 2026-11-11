@@ -11,7 +11,7 @@ não há certificado nosso.
    - `Package/Identity/Publisher` (`CN=...`) → `appx.publisher`
    - `Package/Properties/PublisherDisplayName` → `appx.publisherDisplayName`
 
-   em `desktop/electron-builder.json` (hoje com valores `PROVISORIO`). Commit, CI gera o `.appx` final.
+   em `desktop/electron-builder.json` (já preenchido em 2026-11-11). Commit, CI gera o `.appx` final.
 
 ## 2. Ficha
 - Textos, capturas e política de privacidade: reaproveitar `docs/lojas/PUBLICACAO.md` (mesma regra das outras lojas:
@@ -39,3 +39,10 @@ não há certificado nosso.
   `& "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\makeappx.exe" unpack /o /p "release\Pulse Player 2.4.0.appx" /d release\layout`
   e depois `Add-AppxPackage -Register release\layout\AppxManifest.xml`. Remover: `Get-AppxPackage *PulsePlayer* | Remove-AppxPackage`.
 - Antes do envio: **Windows App Certification Kit** (`appcert.exe`, já instalado com o SDK) sobre o `.appx`.
+
+## Envios
+| # | Data | Arquivo | SHA-256 | Situação |
+|---|---|---|---|---|
+| 1 | 2026-11-11 | `Pulse Play 2.4.0.appx` (163 MB, gerado do commit desta branch; WACK: PASS) | `8226042c1849cb4bef5601dd26be4520772cff94ce6905626f595f44516776b0` | Em certificação |
+
+Produto: **Pulse Play** (nome da loja; "Pulse Player" já era de outro desenvolvedor). Identidade `eduardovalerio.PulsePlay`, editor `eduardo_valerio`, ID da Store `9PC8CLG36ZJ3`. O `.appx` não vai para o Git (`release/` é ignorado): guarde uma cópia fora do worktree.

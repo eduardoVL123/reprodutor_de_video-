@@ -65,6 +65,16 @@ describe('pacote do app de PC (RFC-027)', () => {
     expect(env.VITE_LICENSE_PUBLIC_KEY).toMatch(/^\S{40,}$/)
   })
 
+  it('identidade do pacote é a reservada no Partner Center (a Store recusa qualquer diferença)', () => {
+    const { appx } = builder()
+    expect(appx.identityName).toBe('eduardovalerio.PulsePlay')
+    expect(appx.publisher).toBe('CN=941CB951-DCD3-4431-9FB2-EA6603853ACB')
+    expect(appx.publisherDisplayName).toBe('eduardo_valerio')
+    expect(JSON.stringify(appx)).not.toMatch(/PROVISORIO/)
+    // "Pulse Player" já é de outro desenvolvedor na Store; o nome do manifesto tem de ser um dos reservados
+    expect(appx.displayName).toBe('Pulse Play')
+  })
+
   it('package.json aponta o Electron e tem o script da loja', () => {
     expect(pkg.main).toBe('desktop/main.cjs')
     expect(pkg.scripts['desktop:build']).toContain(`--config ${builderFile}`)

@@ -89,7 +89,7 @@ mão) e o link de privacidade abrindo no navegador (o botão aparece; abrir mexe
 2. **Windows App Certification Kit (WACK)** sobre o `.appx` (`appcert.exe`, já instalado com o SDK). Corrigir o que
    ele apontar.
 3. **Push da branch e primeira rodada do CI** `build-desktop.yml` (gera o `.appx` oficial). Aguarda liberação.
-4. **Identidade do pacote**: trocar os valores `PROVISORIO` assim que a Parte 1, item 3, chegar.
+4. ~~Identidade do pacote~~: feito em 2026-11-11 (valores do Partner Center no `desktop/electron-builder.json`, com teste de guarda). Falta alinhar o nome: o produto foi reservado como "Pulse Play" e o manifesto diz "Pulse Player".
 
 ### Achados no teste de hoje
 5. ~~Erro ao adicionar lista (525/timeout)~~: causa raiz e correções na seção de teste acima.

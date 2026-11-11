@@ -71,6 +71,5 @@ sem nenhuma rota de dados aberta.
 
 ## 5. Outras lojas (depois)
 - [ ] Samsung e LG.
-- [ ] PC (Microsoft Store, RFC-024 + RFC-027): etapas 1-3 na `main`; em 2026-11-10 regras testadas, CSP, pacote
-      MSIX e CI (`build-desktop.yml`). Falta o dono: Partner Center e identidade do pacote
-      ([`docs/lojas/MICROSOFT-STORE.md`](lojas/MICROSOFT-STORE.md)).
+- [ ] PC (Microsoft Store, RFC-024 + RFC-027): **enviado para certificação em 2026-11-11** (produto "Pulse Play", ID da Store
+      9PC8CLG36ZJ3). Falta a resposta da Microsoft; detalhes em [`docs/lojas/MICROSOFT-STORE.md`](lojas/MICROSOFT-STORE.md).
