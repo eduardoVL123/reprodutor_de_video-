@@ -163,7 +163,18 @@ describe('authStore — listas M3U', () => {
     expect(reopened.session.resolvedUrl).toBe(TOKEN_URL)
     expect(reopened.currentListId).toBe(listId)
     expect(await reopened.switchList(listId)).toBe(true)
-    expect(fetchM3uText).toHaveBeenCalledWith(TOKEN_URL)
+    expect(reopened.session.resolvedUrl).toBe(TOKEN_URL)
+  })
+
+  it('trocar para uma M3U não espera o download: a sessão nova vale antes, e o catálogo baixa a lista dela (auditoria 2026-11-27, item 1)', async () => {
+    const { auth, fetchM3uText } = await setupM3u(PLAYLIST)
+    await auth.login({ dns: TOKEN_URL })
+    const listId = auth.savedLists[0].id
+    // Servidor da lista lento: enquanto isso o Início carregava as seções com a sessão antiga e gravava por cima.
+    fetchM3uText.mockImplementation(() => new Promise(() => {}))
+    const done = await Promise.race([auth.switchList(listId), new Promise((resolve) => setTimeout(() => resolve('presa'), 200))])
+    expect(done).toBe(true)
+    expect(auth.currentListId).toBe(listId)
   })
 
   it('migra lista e sessão M3U legadas (URL em texto puro, id com o token)', async () => {
