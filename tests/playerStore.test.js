@@ -200,6 +200,18 @@ describe('playerStore — zapping a partir de uma fileira (auditoria 2026-11-11,
     expect(player.currentItem.stream_id).toBe(8)
   })
 
+  it('licença bloqueada com o player aberto: o vídeo atual segue, mas CH+/CH-, próximo e fila não trocam (auditoria 2026-11-27, item 3)', async () => {
+    const player = await setupCatalog()
+    await player.playFromCatalog({ section: 'live', categoryId: '*', item: channels[6], indexInCategory: 6 })
+    player.locked = true
+    expect(await player.next()).toBe(false)
+    expect(await player.prev()).toBe(false)
+    player.playAt(0)
+    expect(player.currentItem.stream_id).toBe(7)
+    player.locked = false
+    expect(await player.next()).toBe(true)
+  })
+
   it('posição que não bate com o item: sem "próximo" em vez de tocar o canal errado', async () => {
     const player = await setupCatalog()
     await player.playFromCatalog({ section: 'live', categoryId: '*', item: channels[6], indexInCategory: 0 })
