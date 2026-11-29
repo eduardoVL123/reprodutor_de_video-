@@ -104,6 +104,24 @@ describe('playerStore — "Continuar assistindo"', () => {
     expect(player.watchHistory.filter((h) => h.section === 'live').length).toBeLessThanOrEqual(4)
   })
 
+  it('progresso salvo enquanto o histórico ainda carrega não é apagado pela carga (auditoria 2026-11-27, item 10)', async () => {
+    const { usePlayerStore } = await setup()
+    const { storage } = await import('@/services/storage')
+    const player = usePlayerStore()
+    await player.hydrate(true)
+    const pending = []
+    const release = () => pending.forEach((resolve) => resolve(null))
+    const get = vi.spyOn(storage, 'get').mockImplementation(() => new Promise((resolve) => pending.push(resolve)))
+    const loading = player.hydrate(true) // troca de perfil ou de lista
+    player.playItem(MOVIE)
+    player.saveProgress(900, 5400)
+    release()
+    get.mockRestore()
+    await loading
+    await Promise.resolve()
+    expect(player.getSavedTime(50, 'vod')).toBe(900)
+  })
+
   it('salva o progresso no item indicado, mesmo que o player já esteja em outro', async () => {
     const { usePlayerStore } = await setup()
     const player = usePlayerStore()

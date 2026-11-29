@@ -184,6 +184,12 @@ export const usePlayerStore = defineStore('player', () => {
   // ---------- Histórico de Progresso (Continuar Assistindo) ----------
   /** Coloca a entrada no topo, sem duplicar o item nem a série (o episódio mais recente substitui o anterior). */
   function addToHistory(entry) {
+    // Histórico ainda carregando (troca de perfil ou de lista): a carga terminaria por cima e apagaria esta entrada;
+    // ela entra depois da carga (auditoria 2026-11-27, item 10).
+    if (hydrating) {
+      hydrating.then(() => addToHistory(entry))
+      return
+    }
     const others = watchHistory.value.filter((it) => !sameItem(it, entry) && !sameSeries(it, entry))
     watchHistory.value = capHistory([entry, ...others])
     persistWatchHistory()
