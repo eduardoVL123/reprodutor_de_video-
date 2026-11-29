@@ -5,6 +5,8 @@
 <component name="HomeScreen" extends="Group">
     <interface>
         <field id="navigate" type="assocarray" alwaysNotify="true" />
+        <!-- A cena liga ao tirar o Início da pilha: fecha a aba aberta (a busca encerra a Task dela). -->
+        <field id="stop" type="boolean" onChange="closeTab" />
         <!-- Primeira fileira (ou o aviso de erro) desenhada: o MainScene dispara o AppLaunchComplete (launch.bs). -->
         <field id="ready" type="boolean" value="false" />
     </interface>
