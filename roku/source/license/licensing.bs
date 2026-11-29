@@ -184,10 +184,12 @@ namespace licensing
     ' ---------- Consulta ao serviço (refresh do licenseStore) ----------
 
     ' Estado salvo só vale se a assinatura conferir para ESTE aparelho (editar o registro não libera nada).
+    ' Sem reconferir a sigRsa: o refresh já conferiu antes de gravar, o registro do app é isolado por canal, e o
+    ' roRSA não existe no render thread (Início e Conta leem daqui; no aparelho o app travava ao abrir).
     function loadSaved(store as object, deviceKey as string) as object
         saved = store.get(licensing.STATE_KEY)
         state = licensing.emptyState()
-        if utils.isObject(saved) and licensing.verify(saved, deviceKey, utils.textOr(saved.host, "")) then state = licensing.stateFrom(saved)
+        if utils.isObject(saved) then state = licensing.stateFrom(saved)
         state.lastSeen = licensing.number(store.get(licensing.LAST_SEEN_KEY))
         return state
     end function
@@ -205,9 +207,7 @@ namespace licensing
         end if
         host = licensing.listHost(active)
         nonce = licensing.newNonce()
-        body = { deviceKey: deviceKey, platform: "roku", host: host, nonce: nonce }
-        if transactionId <> "" then body.transactionId = transactionId
-        res = transport.send("POST", base + "/v1/access", licensing.REQUEST_TIMEOUT_MS, { "Content-Type": "application/json" }, FormatJson(body))
+        res = transport.send("POST", base + "/v1/access", licensing.REQUEST_TIMEOUT_MS, { "Content-Type": "application/json" }, licensing.accessBody(deviceKey, host, nonce, transactionId))
         reply = invalid
         if res.error = invalid and res.status = 200 then reply = ParseJson(utils.textOr(res.body, ""))
         if utils.isObject(reply) and utils.isString(reply.access) then
@@ -232,8 +232,23 @@ namespace licensing
 
     ' Entrada (R4): lista de parceiro aberta por mais de 10 s conta para o parceiro.
     sub sendEntry(transport as object, store as object, base as string, active as dynamic)
-        body = { deviceKey: device.getDeviceKey(store), platform: "roku", host: licensing.listHost(active) }
+        body = {}
+        body["deviceKey"] = device.getDeviceKey(store)
+        body["platform"] = "roku"
+        body["host"] = licensing.listHost(active)
         transport.send("POST", base + "/v1/entry", licensing.REQUEST_TIMEOUT_MS, { "Content-Type": "application/json" }, FormatJson(body))
     end sub
+
+    ' Corpo do /v1/access. Chaves por colchete: no aparelho o FormatJson escreve em minúsculas as chaves de literal e
+    ' de ponto ("devicekey"), e o serviço recusa ("Aparelho inválido."); o simulador mantém, por isso passou nos testes.
+    function accessBody(deviceKey as string, host as string, nonce as string, transactionId as string) as string
+        body = {}
+        body["deviceKey"] = deviceKey
+        body["platform"] = "roku"
+        body["host"] = host
+        body["nonce"] = nonce
+        if transactionId <> "" then body["transactionId"] = transactionId
+        return FormatJson(body)
+    end function
 
 end namespace

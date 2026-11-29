@@ -42,6 +42,19 @@ namespace tests
     class LicensingTests extends rooibos.BaseTestSuite
 
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("corpo enviado ao serviço")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("accessBody mantém deviceKey e transactionId em camelCase (o aparelho baixava as chaves de literal)")
+        function _()
+            body = ParseJson(licensing.accessBody("abc", "lista.com", "n1", "t9"))
+            body.setModeCaseSensitive()
+            m.assertEqual(body["deviceKey"], "abc")
+            m.assertEqual(body["transactionId"], "t9")
+            m.assertInvalid(ParseJson(licensing.accessBody("abc", "", "n1", "")).transactionId)
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         @describe("bloqueio (G2)")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
