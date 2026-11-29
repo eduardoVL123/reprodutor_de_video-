@@ -150,7 +150,7 @@ describe('authStore — listas M3U', () => {
   })
 
   it('reabre a sessão M3U decifrando a URL e reativa a lista salva', async () => {
-    const { auth, fetchM3uText } = await setupM3u(PLAYLIST)
+    const { auth } = await setupM3u(PLAYLIST)
     await auth.login({ dns: TOKEN_URL })
     const listId = auth.savedLists[0].id
 
