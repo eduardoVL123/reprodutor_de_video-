@@ -48,7 +48,9 @@ export const useParentalStore = defineStore('parental', () => {
     key = settingsKey(profileId, listId)
     unlocked.value = new Set() // desbloqueio do pai não passa para outro perfil nem outra lista
     settings.value = emptySettings()
-    unreadable = false
+    // Até as escolhas chegarem, tudo bloqueado: no intervalo da leitura uma categoria que o pai bloqueou (nome
+    // "normal") aparecia em Todos e nas fileiras (auditoria 2026-11-27, item 20).
+    unreadable = true
     try {
       let saved = await storage.get(key)
       // Perfil sem escolhas próprias (ex.: criado agora, sem PIN) segue as do Principal até o pai mudar algo nele.
@@ -57,6 +59,7 @@ export const useParentalStore = defineStore('parental', () => {
       if (seq !== loadSeq) return // troca rápida: a leitura velha não sobrescreve a nova
       const next = emptySettings()
       if (saved && typeof saved === 'object') SECTIONS.forEach((s) => Object.assign(next[s], saved[s] || {}))
+      unreadable = false
       settings.value = next
       pinHash.value = typeof savedPin === 'string' && savedPin ? savedPin : ''
     } catch (_) {

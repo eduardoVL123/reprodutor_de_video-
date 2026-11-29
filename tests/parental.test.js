@@ -77,6 +77,20 @@ describe('parentalStore', () => {
     expect(await parental.unlock('vod', CATS[1], '9999')).toBe(false)
   })
 
+  it('enquanto as escolhas são lidas (troca de perfil ou lista), tudo fica bloqueado (auditoria 2026-11-27, item 20)', async () => {
+    const { useParentalStore } = await import('@/stores/parentalStore')
+    const { storage } = await import('@/services/storage')
+    const parental = useParentalStore()
+    let release
+    const get = vi.spyOn(storage, 'get').mockImplementation(() => new Promise((resolve) => (release = () => resolve(null))))
+    const loading = parental.load('p-lendo')
+    expect(parental.statusOf('vod', CATS[0])).toBe('locked') // "Filmes" ainda sem as escolhas dos pais
+    release()
+    get.mockRestore()
+    await loading
+    expect(parental.statusOf('vod', CATS[0])).toBe('visible')
+  })
+
   it('storage falhou ao ler: o que os pais esconderam não aparece; tudo fica bloqueado (auditoria 2026-11-11, item 15)', async () => {
     const { useParentalStore } = await import('@/stores/parentalStore')
     const { storage } = await import('@/services/storage')
