@@ -139,7 +139,8 @@ public class MainActivity extends BridgeActivity {
                     // Pelo fim do caminho: "contains" casava com widget.php ou com um get.php perdido na query.
                     String path = request.getUrl().getPath();
                     boolean isApi = path != null && (path.endsWith("/player_api.php") || path.endsWith("/get.php"));
-                    boolean isPlaylist = urlStr.contains(".m3u8") || urlStr.contains(".m3u");
+                    // Também pelo fim do caminho: "contains" casava com ".m3u" em qualquer parte da URL (auditoria 2026-11-27, item 8).
+                    boolean isPlaylist = path != null && (path.endsWith(".m3u8") || path.endsWith(".m3u"));
                     if (isApi || isPlaylist) {
                         WebResourceResponse response = interceptWithNativeHttp(request, urlStr, isPlaylist);
                         if (response != null) {
@@ -157,10 +158,14 @@ public class MainActivity extends BridgeActivity {
      * certificado TLS é a padrão do Android: um painel com https inválido responde 502 e o
      * JavaScript repete a chamada em http:// (ver xtreamApi.js).
      */
+    private static final String APP_ORIGIN = "http://localhost";
+
     private WebResourceResponse interceptWithNativeHttp(WebResourceRequest request, String initialUrl, boolean isPlaylist) {
         String method = request.getMethod() != null ? request.getMethod() : "GET";
         Map<String, String> corsHeaders = new HashMap<>();
-        corsHeaders.put("Access-Control-Allow-Origin", "*");
+        // Só a origem do próprio app (capacitor.config: http://localhost): com "*" qualquer página carregada no WebView
+        // lia as respostas do player_api.php, que trazem a senha da lista (auditoria 2026-11-27, item 9).
+        corsHeaders.put("Access-Control-Allow-Origin", APP_ORIGIN);
         corsHeaders.put("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD");
         corsHeaders.put("Access-Control-Allow-Headers", "*");
         corsHeaders.put("Access-Control-Expose-Headers", "*");
@@ -180,6 +185,16 @@ public class MainActivity extends BridgeActivity {
                 conn.setRequestMethod(method);
                 conn.setRequestProperty("User-Agent", USER_AGENT);
                 conn.setRequestProperty("Accept", "*/*");
+                // Range e Authorization do pedido original (o proxy descartava todos os cabeçalhos).
+                Map<String, String> sent = request.getRequestHeaders();
+                if (sent != null) {
+                    for (Map.Entry<String, String> header : sent.entrySet()) {
+                        String name = header.getKey();
+                        if ("Range".equalsIgnoreCase(name) || "Authorization".equalsIgnoreCase(name)) {
+                            conn.setRequestProperty(name, header.getValue());
+                        }
+                    }
+                }
                 conn.setConnectTimeout(20000);
                 conn.setReadTimeout(120000);
 

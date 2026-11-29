@@ -104,6 +104,24 @@ describe('playerStore — "Continuar assistindo"', () => {
     expect(player.watchHistory.filter((h) => h.section === 'live').length).toBeLessThanOrEqual(4)
   })
 
+  it('progresso salvo enquanto o histórico ainda carrega não é apagado pela carga (auditoria 2026-11-27, item 10)', async () => {
+    const { usePlayerStore } = await setup()
+    const { storage } = await import('@/services/storage')
+    const player = usePlayerStore()
+    await player.hydrate(true)
+    const pending = []
+    const release = () => pending.forEach((resolve) => resolve(null))
+    const get = vi.spyOn(storage, 'get').mockImplementation(() => new Promise((resolve) => pending.push(resolve)))
+    const loading = player.hydrate(true) // troca de perfil ou de lista
+    player.playItem(MOVIE)
+    player.saveProgress(900, 5400)
+    release()
+    get.mockRestore()
+    await loading
+    await Promise.resolve()
+    expect(player.getSavedTime(50, 'vod')).toBe(900)
+  })
+
   it('salva o progresso no item indicado, mesmo que o player já esteja em outro', async () => {
     const { usePlayerStore } = await setup()
     const player = usePlayerStore()
@@ -198,6 +216,18 @@ describe('playerStore — zapping a partir de uma fileira (auditoria 2026-11-11,
 
     expect(await player.next()).toBe(true)
     expect(player.currentItem.stream_id).toBe(8)
+  })
+
+  it('licença bloqueada com o player aberto: o vídeo atual segue, mas CH+/CH-, próximo e fila não trocam (auditoria 2026-11-27, item 3)', async () => {
+    const player = await setupCatalog()
+    await player.playFromCatalog({ section: 'live', categoryId: '*', item: channels[6], indexInCategory: 6 })
+    player.locked = true
+    expect(await player.next()).toBe(false)
+    expect(await player.prev()).toBe(false)
+    player.playAt(0)
+    expect(player.currentItem.stream_id).toBe(7)
+    player.locked = false
+    expect(await player.next()).toBe(true)
   })
 
   it('posição que não bate com o item: sem "próximo" em vez de tocar o canal errado', async () => {

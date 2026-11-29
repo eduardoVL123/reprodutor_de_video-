@@ -6,5 +6,7 @@
     <interface>
         <field id="navigate" type="assocarray" alwaysNotify="true" />
         <field id="exit" type="string" alwaysNotify="true" />
+        <!-- O Início liga ao fechar a aba: para de ouvir a troca de perfil (senão a aba fechada recarregava escondida). -->
+        <field id="stop" type="boolean" onChange="stopTab" />
     </interface>
 </component>

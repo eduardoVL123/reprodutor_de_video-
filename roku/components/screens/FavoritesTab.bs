@@ -28,7 +28,12 @@ sub init()
     m.content = m.top.createChild("Group")
     load()
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.global.observeField("profile", "onProfileChanged")
+    m.global.observeFieldScoped("profile", "onProfileChanged")
+end sub
+
+' Aba fechada: sem isto cada abertura seguia ouvindo o perfil e recarregava escondida (auditoria 2026-11-27, item 14).
+sub stopTab()
+    m.global.unobserveFieldScoped("profile")
 end sub
 
 sub load()

@@ -18,6 +18,9 @@ const QUEUE_MAX = 200
  */
 export const usePlayerStore = defineStore('player', () => {
   const isOpen = ref(false)
+  // Licença bloqueada com o player aberto (o Dashboard liga): o vídeo atual não é interrompido (RFC-018), mas não troca
+  // de item: sem isto, CH+/CH-, o próximo automático e a fila seguiam para sempre (auditoria 2026-11-27, item 3).
+  const locked = ref(false)
   const mode = ref('live') // 'live' | 'vod' | 'queue'
   const currentItem = shallowRef(null)
   const queue = shallowRef([])
@@ -181,6 +184,12 @@ export const usePlayerStore = defineStore('player', () => {
   // ---------- Histórico de Progresso (Continuar Assistindo) ----------
   /** Coloca a entrada no topo, sem duplicar o item nem a série (o episódio mais recente substitui o anterior). */
   function addToHistory(entry) {
+    // Histórico ainda carregando (troca de perfil ou de lista): a carga terminaria por cima e apagaria esta entrada;
+    // ela entra depois da carga (auditoria 2026-11-27, item 10).
+    if (hydrating) {
+      hydrating.then(() => addToHistory(entry))
+      return
+    }
     const others = watchHistory.value.filter((it) => !sameItem(it, entry) && !sameSeries(it, entry))
     watchHistory.value = capHistory([entry, ...others])
     persistWatchHistory()
@@ -352,14 +361,14 @@ export const usePlayerStore = defineStore('player', () => {
 
   /** Pula para um índice da fila atual (gaveta). */
   function playAt(index) {
-    if (index < 0 || index >= queue.value.length) return
+    if (locked.value || index < 0 || index >= queue.value.length) return
     seq++
     setCurrent(index)
   }
 
   /** Avança/retrocede; desliza a janela da categoria e dá a volta no modo Live. */
   async function step(delta) {
-    if (!isOpen.value || !queue.value.length) return false
+    if (locked.value || !isOpen.value || !queue.value.length) return false
     const my = ++seq
     const ctx = context.value
 
@@ -450,6 +459,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   return {
     isOpen,
+    locked,
     mode,
     currentItem,
     queue,

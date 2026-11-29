@@ -69,6 +69,12 @@ function loadHistory() as object
     return playerState.loadHistory(store, m.historyKey)
 end function
 
+' Histórico de um desenho só: ler e decifrar 3 ou 4 vezes por render pesava na TV (auditoria 2026-11-27, item 17).
+function renderHistory() as object
+    if m.renderHistory = invalid then m.renderHistory = loadHistory()
+    return m.renderHistory
+end function
+
 sub onParams()
     params = m.top.params
     m.item = params.item
@@ -85,7 +91,13 @@ sub loadDetails()
     m.loading = true
     m.error = ""
     current = session.hydrate(storage.create())
-    if current = invalid then return
+    if current = invalid then
+        ' Sessão perdida (a decifra falhou e ela foi apagada): erro em vez de "carregando" para sempre.
+        m.loading = false
+        m.error = "Não foi possível abrir os detalhes. Entre na sua lista de novo."
+        render()
+        return
+    end if
     apiBase = current.resolvedUrl
     if apiBase = invalid or apiBase = "" then apiBase = current.baseUrl
     m.task = CreateObject("roSGNode", "DetailsTask")
@@ -118,6 +130,7 @@ end sub
 ' ---------- Desenho ----------
 
 sub render()
+    m.renderHistory = invalid
     m.body.removeChildrenIndex(m.body.getChildCount(), 0)
     m.focusables = {}
     m.navItems = []
@@ -177,7 +190,7 @@ sub renderMovie()
     movieId = favorites.plainItem(m.item, "vod").stream_id
     saved = 0#
     pct = 0#
-    for each entry in loadHistory()
+    for each entry in renderHistory()
         if entry.section = "vod" and favorites.text(entry.stream_id) = favorites.text(movieId) then
             saved = entry.currentTime
             pct = entry.progressPct
@@ -230,7 +243,7 @@ sub renderMovie()
 end sub
 
 sub renderSeries()
-    view = mediaDetails.seriesView(m.info, m.seriesData, playerState.seriesResume(loadHistory(), m.seriesData))
+    view = mediaDetails.seriesView(m.info, m.seriesData, playerState.seriesResume(renderHistory(), m.seriesData))
     metaBottom = renderHeader(view, 90, 800, 163)
     y = metaBottom + 12
     if m.loading then
@@ -291,7 +304,7 @@ sub renderSeries()
         addFocusable(season.id, "series-seasons", "media-details", [x, 733, width, 46], group, ring, 1.02, true)
         x = x + width + 12
     end for
-    episodes = mediaDetails.episodeCards(m.seriesData, m.activeSeason, utils.textOr(m.info.poster, ""), loadHistory())
+    episodes = mediaDetails.episodeCards(m.seriesData, m.activeSeason, utils.textOr(m.info.poster, ""), renderHistory())
     if view.seasons.count() > 0 then ui.inlineText(m.body, mediaDetails.episodeCountText(episodes.count()), ui.font(500, 20), ui.NEUTRAL_400, x + 8, 742, 28)
 
     if episodes.count() = 0 then
@@ -305,7 +318,7 @@ sub renderSeries()
     m.episodeStrip = track.createChild("Group")
     ' Baixo entra no episódio em andamento desta temporada (activeEpisodeIndex do web), senão no E1.
     m.activeEpisode = 0
-    resume = playerState.seriesResume(loadHistory(), m.seriesData)
+    resume = playerState.seriesResume(renderHistory(), m.seriesData)
     if resume <> invalid and resume.seasonKey = m.activeSeason then m.activeEpisode = resume.episodeIndex
     for i = 0 to episodes.count() - 1
         renderEpisode(episodes[i], i)

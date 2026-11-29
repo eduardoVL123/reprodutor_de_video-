@@ -282,7 +282,13 @@ sub onEnded()
     if m.offer <> invalid then
         playNextNow()
     else if m.hasFrame and playerState.hasNext(m.state) and not m.nextDismissed then
-        startOffer(5)
+        ' Próximo fora da janela na memória (o 101º de uma categoria): segue pelo mesmo caminho do botão Próximo, que
+        ' carrega a janela seguinte (auditoria 2026-11-27, item 13).
+        if m.state.index + 1 < m.state.items.count() then
+            startOffer(5)
+        else
+            moveInQueue(1)
+        end if
     end if
 end sub
 

@@ -140,7 +140,10 @@ end sub
 ' Troca a tela atual (sem voltar para ela), como o router.replace do web.
 sub replaceScreen(screen as object)
     count = m.screens.getChildCount()
-    if count > 0 then m.screens.removeChildIndex(count - 1)
+    if count > 0 then
+        stopScreen(m.screens.getChild(count - 1))
+        m.screens.removeChildIndex(count - 1)
+    end if
     pushScreen(screen)
 end sub
 
@@ -173,9 +176,18 @@ end sub
 ' As cargas antigas que ainda rodam gravam na pasta da lista delas (catalog.contextFor); a vez de baixar cada seção
 ' fica livre para a lista nova não esperar por elas.
 sub resetTo(screenName as string)
+    for i = 0 to m.screens.getChildCount() - 1
+        stopScreen(m.screens.getChild(i))
+    end for
     m.screens.removeChildrenIndex(m.screens.getChildCount(), 0)
     m.global.setFields({ catalogLoad_live: "", catalogLoad_vod: "", catalogLoad_series: "" })
     pushScreen(CreateObject("roSGNode", screenName))
+end sub
+
+' Tela saindo da pilha: o que ela deixaria rodando para (a busca aberta no Início segurava a Task e o cache de nomes;
+' auditoria 2026-11-27, item 15).
+sub stopScreen(screen as object)
+    if screen <> invalid and screen.hasField("stop") then screen.stop = true
 end sub
 
 sub popScreen()

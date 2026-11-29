@@ -31,6 +31,8 @@ const FORBIDDEN_NAME = /passw|pwd|credential|token/i
 function assertStoreSafe(dir) {
   for (const file of readdirSync(dir, { recursive: true })) {
     if (FORBIDDEN_NAME.test(basename(file))) throw new Error(`Nome de arquivo recusado pela loja: ${file}`)
+    // Mapa de código-fonte (build.sourcemap ligado por engano) levaria o fonte inteiro para a loja.
+    if (/\.map$/.test(file)) throw new Error(`Mapa de código-fonte no pacote: ${file}`)
     if (/\.(js|html|css|json)$/.test(file) && /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(readFileSync(join(dir, file), 'utf8'))) {
       throw new Error(`Chave privada embutida em ${file}`)
     }

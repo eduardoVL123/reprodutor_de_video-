@@ -6,7 +6,6 @@ import { clearCatalog } from '@/services/catalogDb'
 import {
   authenticate,
   resolveShortInput,
-  fetchM3uText,
   describeError,
   XtreamError,
   ERROR_CODES,
@@ -400,14 +399,9 @@ export const useAuthStore = defineStore('auth', () => {
           console.warn('[auth] Falha ao limpar o player:', err)
         }
         await storage.set(SESSION_KEY, await toStoredSession(next))
-
-        try {
-          const { text } = await fetchM3uText(next.resolvedUrl || next.baseUrl)
-          await importM3uCatalog(text)
-        } catch (fetchErr) {
-          console.warn('[auth] Falha ao recarregar M3U:', fetchErr)
-        }
-
+        // A sessão nova vale já: baixar a M3U aqui deixava o Início carregar seções com a sessão antiga durante o
+        // download e gravar a lista velha por cima (auditoria 2026-11-27, item 1). O catálogo baixa a lista nova
+        // quando a tela pede (importM3uOnce do catalogStore).
         session.value = next
         return true
       }

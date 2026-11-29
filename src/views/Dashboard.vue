@@ -84,6 +84,16 @@ const diagnostics = ref(null)
 
 // Tela de Detalhes aberta a partir da aba Início ou Minha Lista: { item, index, section } | null
 const homeDetails = ref(null)
+// Bloqueada com o player aberto: o vídeo atual segue, mas não troca de item; os detalhes abertos fecham, senão o
+// "Assistir" deles ficava por cima da tela de bloqueio (auditoria 2026-11-27, itens 3 e 4).
+watch(
+  () => license.shouldBlock(auth.session),
+  (blocked) => {
+    player.locked = blocked
+    if (blocked) homeDetails.value = null
+  },
+  { immediate: true },
+)
 
 let cleanupRootBack = null
 

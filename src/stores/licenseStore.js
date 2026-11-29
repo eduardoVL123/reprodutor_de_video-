@@ -70,6 +70,9 @@ export const useLicenseStore = defineStore('license', () => {
       const saved = await storage.get(STATE_KEY)
       if (saved && typeof saved === 'object' && (await verifyLicense(saved, { deviceKey: await getDeviceKey(), host: saved.host || '' }))) {
         apply(saved)
+        // Estado salvo sem o "maior horário já visto": alguém apagou para voltar o relógio e reabrir a carência
+        // sem internet. Conta como carência gasta (auditoria 2026-11-27, item 7); a próxima resposta do serviço acerta.
+        if (!lastSeen.value && checkedAt.value) lastSeen.value = checkedAt.value + OFFLINE_GRACE_MS + 1
       }
     } catch (err) {
       console.warn('[license] Falha ao ler a licença salva:', err)
