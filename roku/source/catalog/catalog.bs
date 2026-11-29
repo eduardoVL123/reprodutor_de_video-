@@ -85,8 +85,10 @@ namespace catalog
     end function
 
     function readJsonFile(path as string) as dynamic
-        if not CreateObject("roFileSystem").exists(path) then return invalid
-        return ParseJson(ReadAsciiFile(path))
+        ' Sem roFileSystem: o aparelho proíbe criá-lo no render thread (o simulador deixa). Arquivo ausente lê "".
+        text = ReadAsciiFile(path)
+        if text = "" then return invalid
+        return ParseJson(text)
     end function
 
     sub deleteTree(path as string)
