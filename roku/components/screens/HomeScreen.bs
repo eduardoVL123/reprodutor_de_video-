@@ -56,6 +56,8 @@ sub init()
     m.heroArt.height = 521
     m.heroArt.opacity = 0.35
     m.heroArt.loadDisplayMode = "scaleToZoom"
+    m.heroArt.loadWidth = m.heroArt.width
+    m.heroArt.loadHeight = m.heroArt.height
     ui.panelImage(heroClip, "vignette-h.png", 112, 0, 1808, 496)
     ui.panelImage(heroClip, "vignette-v.png", 112, 0, 1808, 496)
     m.hero = m.content.createChild("Group")
@@ -606,6 +608,8 @@ function buildCard(parent as object, item as object, live as boolean, x as float
         art.width = width - 2
         art.height = height - 2
         art.loadDisplayMode = "scaleToZoom"
+        art.loadWidth = art.width
+        art.loadHeight = art.height
         if home.isHttpUrl(item.stream_icon) then art.uri = item.stream_icon
         ui.panelImage(group, "card-shade.png", 0, 0, width, height)
         ui.panel(group, "card-mask", 0, 0, width, height)
@@ -628,6 +632,8 @@ function buildHistoryCard(parent as object, item as object, x as float, width as
     art.width = width - 2
     art.height = height - 2
     art.loadDisplayMode = "scaleToZoom"
+    art.loadWidth = art.width
+    art.loadHeight = art.height
     if home.isHttpUrl(item.stream_icon) then art.uri = item.stream_icon
     ui.panelImage(group, "card-shade.png", 0, 0, width, height)
     ui.panel(group, "card-mask", 0, 0, width, height)

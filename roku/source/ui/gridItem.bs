@@ -23,6 +23,8 @@ namespace gridItem
                 logo.width = 32
                 logo.height = 32
                 logo.loadDisplayMode = "scaleToFit"
+                logo.loadWidth = logo.width
+                logo.loadHeight = logo.height
                 logo.uri = image
                 textX = 62
             end if
@@ -49,6 +51,8 @@ namespace gridItem
             art.width = width
             art.height = height
             art.loadDisplayMode = "scaleToZoom"
+            art.loadWidth = art.width
+            art.loadHeight = art.height
             art.uri = image
         else
             initial = ui.inlineText(group, UCase(Left(name + "?", 1)), ui.font(700, 40), ui.NEUTRAL_400, 0, (height - 56) / 2, 56)

@@ -143,6 +143,8 @@ sub addCard(index as integer)
         art.width = 375
         art.height = 152
         art.loadDisplayMode = "scaleToZoom"
+        art.loadWidth = art.width
+        art.loadHeight = art.height
         art.uri = item.stream_icon
     end if
     ui.panelImage(group, "card-shade.png", 11, 11, 375, 152)
