@@ -103,10 +103,10 @@ function runSimulator(zipFile = FILES.test) {
 }
 
 async function main(command) {
+  if (existsSync('.env')) process.loadEnvFile('.env')
   if (command === 'sim') return runSimulator()
   if (command === 'integration') return runIntegration()
   if (command === 'config') {
-    if (existsSync('.env')) process.loadEnvFile('.env')
     mkdirSync(`${OUT_DIR}/config`, { recursive: true })
     const data = buildConfig(process.env)
     const pem = licenseRsaPem(process.env)
