@@ -434,6 +434,33 @@ describe('bloqueio (G2: falha aberta)', () => {
     expect(license.blockReason(LIST)).toBe('offline')
   })
 
+  it('sem serviço: apagar o license:lastSeen e voltar o relógio não reabre a carência (auditoria 2026-11-27, item 7)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.UTC(2026, 9, 1)
+    vi.setSystemTime(start)
+    let up = true
+    setup({
+      fetchImpl: async () => {
+        if (!up) throw new TypeError('Failed to fetch')
+        return reply(200, { access: 'trial', code: 'QDU5NXY7', trialEndsAt: start + 30 * DAY, activationEndsAt: null, serverTime: start })
+      },
+    })
+    let { useLicenseStore } = await import('@/stores/licenseStore')
+    await useLicenseStore().refresh(LIST)
+    up = false
+    vi.setSystemTime(start + 8 * DAY) // carência de 7 dias gasta: a TV abriu e viu esse horário
+    await useLicenseStore().refresh(LIST)
+    expect(useLicenseStore().blockReason(LIST)).toBe('offline')
+    memory.delete('license:lastSeen') // apaga o "maior horário já visto"
+    vi.setSystemTime(start + DAY) // e volta o relógio para dentro da carência
+    vi.resetModules()
+    setActivePinia(createPinia()) // reabre o app
+    ;({ useLicenseStore } = await import('@/stores/licenseStore'))
+    const license = useLicenseStore()
+    await license.refresh(LIST)
+    expect(license.blockReason(LIST)).toBe('offline')
+  })
+
   it('bloqueio salvo continua valendo sem serviço', async () => {
     let up = true
     setup({
