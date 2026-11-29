@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Conectar ao servidor (port de src/views/Login.vue). Com o pareamento ligado, abre por cima da PairScreen ("Digitar
-     manualmente"), no lugar da coluna do formulário do web.
+<!-- Conectar ao servidor (port de src/views/Login.vue). Com o pareamento ligado, a PairScreen (embedded) fica na
+     coluna esquerda, como o grid-cols-2 do web; sem ele, só o formulário.
      Os campos abrem o StandardKeyboardDialog da Roku (certificação 4.12) no lugar do teclado na tela do web. -->
 <component name="LoginScreen" extends="Group">
     <interface>
