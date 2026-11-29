@@ -181,6 +181,37 @@ namespace licensing
         return best
     end function
 
+    ' Recuperação de assinatura (Enhanced Subscription Recovery, exigência da Roku): renovação que falhou deixa a compra
+    ' com inDunning. Valid + inDunning = carência de 3 dias (assiste e é avisado); Invalid + inDunning = suspensa
+    ' (bloqueia até pagar). "grace", "hold" ou "".
+    function recoveryState(purchases as object) as string
+        state = ""
+        for each p in purchases
+            if utils.isObject(p) and p.inDunning = true then
+                if LCase(utils.textOr(p.status, "valid")) = "valid" then
+                    if state = "" then state = "grace"
+                else
+                    state = "hold"
+                end if
+            end if
+        end for
+        return state
+    end function
+
+    ' Pedido do DoRecovery (diálogo da Roku para atualizar o cartão). Na carência o diálogo oferece "Continuar assistindo".
+    function recoveryRequest(state as string) as object
+        ' Colchetes: no aparelho chave de literal vira minúscula (recoverycontext).
+        request = {}
+        request["command"] = "DoRecovery"
+        request["context"] = { id: "DoRecovery_1" }
+        if state = "grace" then
+            params = {}
+            params["recoveryContext"] = "playback"
+            request["params"] = params
+        end if
+        return request
+    end function
+
     ' ---------- Consulta ao serviço (refresh do licenseStore) ----------
 
     ' Estado salvo só vale se a assinatura conferir para ESTE aparelho (editar o registro não libera nada).

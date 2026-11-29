@@ -85,7 +85,11 @@ end sub
 sub onPurchases()
     if m.busy <> "checking" or m.licenseTask <> invalid then return
     m.purchasesTimer.control = "stop"
-    runLicense(licensing.activePurchaseId(nodeChildren(m.channelStore.purchases)))
+    purchases = nodeChildren(m.channelStore.purchases)
+    ' Pagamento da renovação recusado: o diálogo da Roku para atualizar o cartão (Enhanced Subscription Recovery).
+    recovery = licensing.recoveryState(purchases)
+    if recovery <> "" then m.channelStore.request = licensing.recoveryRequest(recovery)
+    runLicense(licensing.activePurchaseId(purchases))
 end sub
 
 sub onPurchasesTimeout()

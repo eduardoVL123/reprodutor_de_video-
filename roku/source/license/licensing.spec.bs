@@ -221,6 +221,17 @@ namespace tests
             m.assertEqual(licensing.blockReason(state, "lista.com", false, 1764000000000#, true), "offline")
         end function
 
+        @it("recuperação: inDunning válido é carência, inválido é suspensão; sem atraso, vazio")
+        function _()
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: false }]), "")
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: true }]), "grace")
+            m.assertEqual(licensing.recoveryState([{ status: "Invalid", inDunning: true }, { status: "Valid", inDunning: true }]), "hold")
+            m.assertEqual(licensing.recoveryState([{ status: "Invalid", inDunning: false }]), "")
+            m.assertEqual(licensing.recoveryRequest("grace").params.recoveryContext, "playback")
+            m.assertInvalid(licensing.recoveryRequest("hold").params)
+            m.assertEqual(licensing.recoveryRequest("hold").command, "DoRecovery")
+        end function
+
         @it("compra que vai ao serviço: a assinatura válida mais recente; sem nenhuma, vazio")
         function _()
             purchases = [
