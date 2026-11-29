@@ -121,7 +121,7 @@ describe('arquivos do site', () => {
     for (const href of ['href="/"', 'href="/assinar"', 'href="/creditos"']) expect(html).toContain(href)
   })
 
-  it.each(['index.html', 'assinar.html', 'creditos.html', 'cliente.html', 'privacidade.html', 'pagar.html'])('%s: menu na ordem aprovada', (page) => {
+  it.each(['index.html', 'assinar.html', 'creditos.html', 'cliente.html', 'privacidade.html', 'termos.html', 'pagar.html'])('%s: menu na ordem aprovada', (page) => {
     const html = readFileSync(SITE + page, 'utf8')
     const menu = html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)[1]
     const links = [...menu.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((match) => [match[1], match[2]])
@@ -136,6 +136,12 @@ describe('arquivos do site', () => {
   it('/enviar (destino do app das lojas, RFC-025 §2): sem preço nem link de compra, nem para a landing', () => {
     const html = readFileSync(SITE + 'enviar.html', 'utf8')
     for (const banned of ['href="/"', '/assinar', '/creditos', '/pagar', 'R$', 'preço']) expect(html).not.toContain(banned)
+  })
+
+  it('/termos (Roku exige a URL): texto do aviso legal, sem preço nem link de compra', () => {
+    const html = readFileSync(SITE + 'termos.html', 'utf8')
+    for (const text of ['Ferramenta neutra', 'Responsabilidade do usuário', 'Sem conteúdo nosso', 'href="/privacidade"']) expect(html).toContain(text)
+    for (const banned of ['R$', 'Pix', '/pagar', 'preço']) expect(html).not.toContain(banned)
   })
 
   it('/privacidade é o PRIVACY.md publicado (Google Play exige o link) e não ficou desatualizada', () => {
