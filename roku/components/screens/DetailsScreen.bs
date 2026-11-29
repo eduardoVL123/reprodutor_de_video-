@@ -85,7 +85,13 @@ sub loadDetails()
     m.loading = true
     m.error = ""
     current = session.hydrate(storage.create())
-    if current = invalid then return
+    if current = invalid then
+        ' Sessão perdida (a decifra falhou e ela foi apagada): erro em vez de "carregando" para sempre.
+        m.loading = false
+        m.error = "Não foi possível abrir os detalhes. Entre na sua lista de novo."
+        render()
+        return
+    end if
     apiBase = current.resolvedUrl
     if apiBase = invalid or apiBase = "" then apiBase = current.baseUrl
     m.task = CreateObject("roSGNode", "DetailsTask")

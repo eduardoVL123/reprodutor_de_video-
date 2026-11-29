@@ -13,5 +13,8 @@ sub init()
 end sub
 
 sub runLogin()
-    m.top.result = session.login(net.urlTransport(), storage.create(), m.top.params)
+    result = session.login(net.urlTransport(), storage.create(), m.top.params)
+    ' A senha não precisa voltar para a render thread (como na ListTask): nenhuma tela lê a sessão daqui.
+    if utils.isObject(result) then result.session = invalid
+    m.top.result = result
 end sub
