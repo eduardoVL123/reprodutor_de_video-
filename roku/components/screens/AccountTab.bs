@@ -83,8 +83,8 @@ sub render()
     addRow("acc-exit", "icon-acc-exit", "Sair do app", top + 310, EXIT_RED, "")
 end sub
 
-' Assinatura (AccountScreen.vue): ponto verde/vermelho, status com a data e o código do aparelho. Sem o botão de
-' renovar (o web também só o mostra no celular). Devolve o y da próxima seção.
+' Assinatura (AccountScreen.vue): ponto verde/vermelho, status com a data e o código do aparelho. Sem assinatura,
+' "Assinar" abre o Roku Pay (exigência da Roku; o web não tem). Devolve o y da próxima seção.
 function renderLicense(top as float) as float
     store = storage.create()
     state = licensing.loadSaved(store, device.getDeviceKey(store))
@@ -99,6 +99,7 @@ function renderLicense(top as float) as float
     ui.panel(m.top, dotImage, 689, cardTop + 33, 10, 10)
     label = ui.inlineText(m.top, status.text, ui.font(700, 24), ui.WHITE, 709, cardTop + 20, 36)
     if status.detail <> "" then ui.inlineText(m.top, status.detail, ui.font(400, 20), ui.NEUTRAL_400, 709 + label.boundingRect().width + 8, cardTop + 23, 30)
+    if account.canSubscribe(state) then addButton("acc-subscribe", "Assinar", 1233, cardTop + 15, 110, 46)
     if state.code <> "" then
         codeTop = cardTop + 20 + 36 + 12
         ui.text(m.top, "Código do aparelho", ui.font(400, 20), ui.NEUTRAL_400, 689, codeTop + 3, 320, 30)
@@ -185,6 +186,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if m.focusId = "acc-exit" then m.top.navigate = { action: "exit" }
         if m.focusId = "acc-lists" then m.top.navigate = { action: "push", screen: "ListManagerScreen" }
         if m.focusId = "acc-profile" then m.top.navigate = { action: "push", screen: "ProfileScreen" }
+        if m.focusId = "acc-subscribe" then m.top.navigate = { action: "push", screen: "ActivationScreen", params: { reason: "subscribe" } }
         return true
     end if
     if key <> "up" and key <> "down" and key <> "left" and key <> "right" then return false

@@ -60,6 +60,13 @@ namespace account
         return { text: "Ainda não verificado", detail: "abra uma lista com internet", ok: false }
     end function
 
+    ' Exigência da Roku: sem assinatura (teste grátis, demonstração sem verificação) o Roku Pay precisa estar ao
+    ' alcance; o web não tem o botão.
+    function canSubscribe(state as object) as boolean
+        access = utils.textOr(state.access, "")
+        return access <> "activated" and access <> "partner"
+    end function
+
     ' Parágrafos do diálogo: aviso, código e plataforma, e os últimos erros (já limpos pelo errorLog).
     function diagnosticsLines(errors as object, code as string, platform as string) as object
         if code = "" then code = "—"
