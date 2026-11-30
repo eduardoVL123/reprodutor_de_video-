@@ -1,0 +1,7 @@
+' Build gratuito (bsconfig.free.json): a licença fica desligada (scripts/roku.mjs config-free) e esta tela nunca abre.
+' Existe só para o componente continuar válido sem nenhuma chamada do Roku Pay no pacote.
+sub init()
+end sub
+
+sub onParams()
+end sub

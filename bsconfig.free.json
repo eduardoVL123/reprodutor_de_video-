@@ -1,0 +1,18 @@
+{
+  "extends": "bsconfig.json",
+  "files": [
+    "manifest",
+    "source/**/*",
+    "components/**/*",
+    "images/**/*",
+    "fonts/*.ttf",
+    "!**/*.spec.bs",
+    "!source/license/rokupay.bs",
+    "!components/screens/HomeRecovery.bs",
+    "!components/screens/ActivationScreen.bs",
+    { "src": "free/HomeRecovery.bs", "dest": "components/screens/HomeRecovery.bs" },
+    { "src": "free/ActivationScreen.bs", "dest": "components/screens/ActivationScreen.bs" },
+    { "src": "../build/roku/config/build-config.json", "dest": "build-config.json" },
+    { "src": "../build/roku/config/license-rsa.pem", "dest": "license-rsa.pem" }
+  ]
+}

@@ -1,0 +1,4 @@
+' Build gratuito (bsconfig.free.json): sem assinatura no app, nada para recuperar. A licença fica desligada nesse
+' build (scripts/roku.mjs config-free), então o Início nem chega a chamar isto.
+sub checkRecovery()
+end sub

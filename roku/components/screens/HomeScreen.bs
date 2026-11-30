@@ -12,6 +12,7 @@ import "pkg:/source/parental/parental.bs"
 import "pkg:/source/player/playerState.bs"
 import "pkg:/source/config.bs"
 import "pkg:/source/license/licensing.bs"
+import "pkg:/components/screens/HomeRecovery.bs"
 
 ' Medidas da aba Início do web em px (1920×1080): menu w-[7rem] (aberto w-[19rem]), conteúdo a partir de x 176,
 ' destaque com a capa à direita (w-[68%], opacidade 0.35) e .tv-vignette, fileiras com cartões 168×252 (canais 256×144)
@@ -103,27 +104,6 @@ sub startLicense()
         checkRecovery()
         refreshLicense()
     end if
-end sub
-
-' Enhanced Subscription Recovery (exigência da Roku): ao abrir, as compras do Roku Pay; renovação em atraso abre o
-' diálogo da Roku para atualizar o cartão (na carência com "Continuar assistindo").
-sub checkRecovery()
-    m.recoveryStore = CreateObject("roSGNode", "ChannelStore")
-    if m.recoveryStore = invalid then return
-    m.recoveryStore.observeField("purchases", "onRecoveryPurchases")
-    m.recoveryStore.command = "getAllPurchases"
-end sub
-
-sub onRecoveryPurchases()
-    list = []
-    node = m.recoveryStore.purchases
-    if node <> invalid then
-        for i = 0 to node.getChildCount() - 1
-            list.push(node.getChild(i).getFields())
-        end for
-    end if
-    state = licensing.recoveryState(list)
-    if state <> "" then m.recoveryStore.request = licensing.recoveryRequest(state)
 end sub
 
 sub onActivationTimer()

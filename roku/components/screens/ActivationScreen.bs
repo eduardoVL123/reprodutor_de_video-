@@ -4,6 +4,7 @@ import "pkg:/source/config.bs"
 import "pkg:/source/device/storage.bs"
 import "pkg:/source/session/session.bs"
 import "pkg:/source/license/licensing.bs"
+import "pkg:/source/license/rokupay.bs"
 
 ' Medidas de ActivationRequired.vue (px-24 py-14, max-w-[48rem]): marca, título text-tv-xl, texto text-tv-sm
 ' neutral-300, botões .tv-btn min-w-[16rem] em mt-8 e a linha de status text-tv-meta. Sem o QR do web.
