@@ -151,6 +151,10 @@ export const COLUMN_MIGRATIONS = [
   'CREATE INDEX IF NOT EXISTS partner_cycle_entries_partner ON partner_cycle_entries (partner_id, cycle_start)',
   // Último acesso (no máximo 1 gravação por dia): a guarda de 24 meses conta a partir dele (auditoria 2026-11-26, item 12).
   'ALTER TABLE devices ADD COLUMN last_seen_at INTEGER',
+  // Aparelho criado acima do limite diário da rede (CGNAT, hotel): funciona igual, mas não conta nos ativos de parceiro.
+  'ALTER TABLE devices ADD COLUMN bulk_at INTEGER',
+  // Avisos ao dono (license-alerts.mjs): última vez que cada chave mandou, para não repetir.
+  'CREATE TABLE IF NOT EXISTS alerts (key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)',
 ]
 
 /**
@@ -186,10 +190,10 @@ export const findDevice = (db, deviceKey) => db.prepare('SELECT * FROM devices W
 export const findDeviceByCode = (db, code) => db.prepare('SELECT * FROM devices WHERE code = ?').bind(code).first()
 
 /** Cria o aparelho; se a chave já existe (dois hello juntos) ou o código colidir, não faz nada. */
-export async function insertDevice(db, { deviceKey, code, platform, now, trialEndsAt }) {
+export async function insertDevice(db, { deviceKey, code, platform, now, trialEndsAt, bulkAt = null }) {
   await db
-    .prepare('INSERT OR IGNORE INTO devices (device_key, code, platform, first_seen_at, trial_ends_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(deviceKey, code, platform, now, trialEndsAt)
+    .prepare('INSERT OR IGNORE INTO devices (device_key, code, platform, first_seen_at, trial_ends_at, bulk_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(deviceKey, code, platform, now, trialEndsAt, bulkAt)
     .run()
 }
 
@@ -275,6 +279,7 @@ export async function purgeExpired(db, now) {
   const cutoff = now - RETENTION_MS
   await db.prepare('DELETE FROM inbox WHERE expires_at <= ?').bind(now).run()
   await db.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 2 * 24 * 3600 * 1000).run()
+  await db.prepare('DELETE FROM alerts WHERE sent_at < ?').bind(now - 30 * 24 * 3600 * 1000).run()
   // Chave de revenda que o comprador não buscou a tempo não fica guardada em texto (license-checkout-orders.mjs, KEY_VISIBLE_MS).
   await db
     .prepare("UPDATE orders SET delivery = json_remove(delivery, '$.resellerKey', '$.keyUntil') WHERE json_extract(delivery, '$.keyUntil') < ?")

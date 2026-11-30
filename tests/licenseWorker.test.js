@@ -111,11 +111,56 @@ describe('Worker da licença', () => {
     expect(res.status).toBe(200)
   })
 
-  it('o limite de aparelhos novos usa o IP real do visitante (CF-Connecting-IP; IPv6 por /64, 20 por dia)', async () => {
-    const env = mockEnv()
+  it('o teto de aparelhos novos usa o IP real do visitante (CF-Connecting-IP) e o valor da variável do Worker', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = mockEnv({ LICENSE_NEW_DEVICES_PER_NETWORK_MAX: '20' })
     for (let i = 0; i < 20; i++) await post(env, '/v1/access', { deviceKey: `${'b'.repeat(60)}${String(i).padStart(4, '0')}`, host: 'x.com' }, '2001:db8:9::9')
     expect((await post(env, '/v1/access', { deviceKey: 'c'.repeat(64), host: 'x.com' }, '2001:db8:9::9')).status).toBe(429)
     expect((await post(env, '/v1/access', { deviceKey: 'c'.repeat(64), host: 'x.com' }, '2001:db8:8::8')).status).toBe(200)
+  })
+
+  it('variável de teto inválida não derruba o serviço: vale o padrão', async () => {
+    const env = mockEnv({ LICENSE_NEW_DEVICES_PER_DAY: 'muito', LICENSE_NEW_DEVICES_PER_NETWORK_MAX: '0' })
+    expect((await post(env, '/v1/access', { deviceKey: 'd'.repeat(64), host: 'x.com' })).status).toBe(200)
+  })
+
+  it('alertas vão para o Telegram uma vez por janela, sem IP nem chave de aparelho', async () => {
+    const sent = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      sent.push({ url: String(url), body: JSON.parse(init.body) })
+      return new Response('{}', { status: 200 })
+    }))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = mockEnv({ TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '42', LICENSE_NEW_DEVICES_PER_DAY: '1' })
+    await post(env, '/v1/access', { deviceKey: 'e'.repeat(64), host: 'x.com' }, '10.0.0.1')
+    expect((await post(env, '/v1/access', { deviceKey: 'f'.repeat(64), host: 'x.com' }, '10.0.0.2')).status).toBe(429)
+    expect((await post(env, '/v1/access', { deviceKey: 'g'.repeat(64), host: 'x.com' }, '10.0.0.3')).status).toBe(429)
+    expect(sent).toHaveLength(1) // o segundo 429 cai na mesma janela: não repete
+    expect(sent[0].url).toBe('https://api.telegram.org/bot123:abc/sendMessage')
+    expect(sent[0].body.chat_id).toBe('42')
+    expect(sent[0].body.text).toContain('teto diário de aparelhos novos')
+    expect(sent[0].body.text).not.toContain('10.0.0.')
+    expect(sent[0].body.text).not.toContain('f'.repeat(20))
+  })
+
+  it('cron: uma tarefa falhando não para as outras e vira alerta', async () => {
+    const sent = []
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      sent.push(JSON.parse(init.body).text)
+      return new Response('{}', { status: 200 })
+    }))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = mockEnv({ TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '42' })
+    await post(env, '/v1/hello', { deviceKey: 'h'.repeat(64) }) // cria as tabelas e o serviço
+    const paidAt = Date.now() - 3600e3
+    await env.DB.prepare(
+      "INSERT INTO orders (id, kind, method, quantity, amount_cents, status, view_secret_hash, created_at, paid_at, expires_at) VALUES ('ped-1', 'device_annual', 'pix', 1, 2500, 'paid', 'x', ?, ?, ?)",
+    ).bind(paidAt, paidAt, paidAt + 3600e3).run()
+    const real = env.DB.prepare.bind(env.DB)
+    env.DB.prepare = (sql) => (sql.includes("bucket = 'deviceAll' AND key") ? { first: async () => { throw new Error('D1 fora') } } : real(sql))
+    await worker.scheduled({ scheduledTime: Date.UTC(2026, 10, 30, 12) }, env)
+    expect(sent.some((t) => t.includes('teto de aparelhos novos falhou: D1 fora'))).toBe(true)
+    expect(sent.some((t) => t.includes('pago sem entrega') && t.includes('ped-1'))).toBe(true)
   })
 
   it('painel do dono: com o Access conferido serve a tela e a API ainda exige o token (RFC-025 §5)', async () => {

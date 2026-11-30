@@ -25,6 +25,19 @@ No app, `VITE_LICENSE_BASE_URL=http://127.0.0.1:8789` no `.env.local`.
 | `PLAY_URL` | vazio | Link do app na Google Play, mostrado na landing para quem abre no celular Android. Vazio = celular recebe o `/apk`. No Worker: `vars`. |
 | `ACCESS_TEAM`, `ACCESS_AUD`, `ACCESS_OWNER_EMAIL` | vazios | Só no Worker (RFC-025 §5): nome da equipe do Cloudflare Zero Trust, a AUD Tag da aplicação do painel e o e-mail do dono. Sem os três, `/admin*` responde 503; com eles, só passa quem chega pelo Access com o e-mail do dono (os outros recebem 404). `ACCESS_TEAM` em `vars`; os outros dois por `wrangler secret put`. |
 | `MP_PUBLIC_KEY` | vazio | Chave pública do Mercado Pago (cartão na tela `/pagar`, lida em `/v1/mp-config`). Vazio = só Pix. No Worker: `vars`. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | vazios | Só no Worker: avisos ao dono no Telegram (`license-alerts.mjs`): pago sem entrega, estorno, valor que não confere, webhook recusado, teste de cartões, teto de aparelhos (80% e atingido), rede acima do limite, tarefa do cron que falhou. Cada aviso repete no máximo a cada 1–24 h. Vazios = só no log. Por `wrangler secret put` (ver "Avisos no Telegram"). |
+| `LICENSE_NEW_DEVICES_PER_DAY`, `LICENSE_NEW_DEVICES_PER_IPV4`, `LICENSE_NEW_DEVICES_PER_NETWORK_MAX` | 20000, 300, 5000 | Só no Worker (`vars`): teto diário de aparelhos novos no serviço todo (acima = 429), limite normal por IPv4 (acima o aparelho entra, mas fica fora dos ativos de parceiro) e teto duro por rede (IPv4 ou /48; acima = 429). Valor inválido = o padrão. |
+
+## Avisos no Telegram
+
+1. No Telegram, abra o **@BotFather** → `/newbot` → dê um nome. Ele responde com o **token** (`123456:ABC...`).
+2. Abra a conversa com o seu bot novo e mande qualquer mensagem.
+3. No navegador: `https://api.telegram.org/bot<TOKEN>/getUpdates` → o número em `"chat":{"id": ...}` é o **chat id**.
+4. Grave os dois (cada comando pede o valor; cole e Enter):
+   `npx wrangler secret put TELEGRAM_BOT_TOKEN --config server/license/wrangler.jsonc` e
+   `npx wrangler secret put TELEGRAM_CHAT_ID --config server/license/wrangler.jsonc`.
+5. Publique (`npm run license:deploy`). Os avisos levam só ids internos (pedido, assinatura), nunca e-mail, IP ou
+   chave de aparelho.
 
 ## Arquivos
 

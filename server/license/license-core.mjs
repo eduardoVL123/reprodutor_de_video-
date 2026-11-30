@@ -10,6 +10,7 @@ import { DAY_MS, TRIAL_MS, accessFor, cycleFor, normalizeHost, licenseSignedText
 import { createSigner } from './license-sign.mjs'
 import { createRokuPay, applyRokuPay, createRsaSigner, validTransactionId } from './license-roku.mjs'
 import { findDevice, insertDevice, activationEndsAt, partnerForHost, upsertEntry, hitLimit } from './license-db.mjs'
+import { createAlerts } from './license-alerts.mjs'
 import { createAdminRoutes } from './license-admin.mjs'
 import { createApiRoutes } from './license-api.mjs'
 import { createInboxRoutes, validPub } from './license-inbox.mjs'
@@ -21,13 +22,14 @@ import { DEVICE_ANNUAL_PRICE, MIN_CREDITS, CREDIT_TIERS } from './pricing.mjs'
 export const DEVICE_CODE_LENGTH = 8
 export const MAX_BODY_BYTES = 4096
 export const PLATFORMS = ['android', 'tizen', 'webos', 'roku', 'desktop', 'web']
-// newDevicesPerDay (por rede) e newDevicesGlobalPerDay (serviço todo): cortam o ataque de criar aparelhos falsos para
-// inflar os ativos de um parceiro.
-// newDevicesPerIPv4Day: no Brasil o CGNAT põe milhares de clientes atrás de um IPv4; o /64 do IPv6 é de uma casa só.
-// shortcut: 300 por IPv4 é chute; se um provedor grande bater nele, subir (o teto geral continua valendo).
-// newDevicesPerIPv6BlockDay: quem tem um /48 (65 mil /64, túnel grátis dá um) contornava o limite por /64 e esgotava o
-// teto geral, travando o teste de todo aparelho novo no dia (auditoria 2026-11-11, item 3). O teto geral subiu de 3000
-// para 20000 pelo mesmo motivo e para caber um dia de lançamento nas lojas de TV.
+// Aparelhos novos por dia (contra criar aparelhos falsos para inflar os ativos de um parceiro, RFC-018):
+// - newDevicesPerDay (/64), newDevicesPerIPv4Day e newDevicesPerIPv6BlockDay (/48): limite NORMAL da rede. Acima dele o
+//   aparelho nasce igual (teste, app), só marcado com bulk_at e fora da contagem de ativos de parceiro: CGNAT de provedor
+//   grande e hotel instalando centenas de TVs numa rede não são barrados.
+// - newDevicesHardPerNetworkDay: aí sim 429 (IPv4 ou /48 inteiro), para ninguém encher o banco a partir de uma rede só.
+// - newDevicesGlobalPerDay: teto do serviço todo, contado à parte para os normais e para os marcados; assim uma rede
+//   abusando esgota só o balde dos marcados e não trava o teste de todo aparelho novo do dia (auditoria 2026-11-11,
+//   item 3). No Worker os tetos vêm de variáveis (LICENSE_NEW_DEVICES_*); o cron avisa ao passar de 80%.
 export const LIMITS = {
   hello: 30,
   access: 60,
@@ -35,8 +37,10 @@ export const LIMITS = {
   newDevicesPerDay: 20,
   newDevicesPerIPv4Day: 300,
   newDevicesPerIPv6BlockDay: 300,
+  newDevicesHardPerNetworkDay: 5000,
   newDevicesGlobalPerDay: 20000,
 }
+const tooMany = (message) => Object.assign(new Error(message), { status: 429 })
 const DEVICE_KEY = /^[A-Za-z0-9_-]{16,128}$/
 // Painéis de terceiros chamam a API pelo navegador (RFC-019): a chave vai em Authorization e a operação em Idempotency-Key.
 const LICENSE_CORS = { ...CORS_HEADERS, 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key' }
@@ -80,20 +84,48 @@ const fail = (status, error, extra) => json(status, { error }, extra)
  * `rsaKey`: chave privada RSA (JWK, LICENSE_RSA_KEY) da assinatura que a Roku confere (sigRsa); vazio = sem sigRsa.
  * `rokuFetch`: fetch da API da Roku (injetável nos testes).
  */
-export function createLicenseHandler({ db, now = Date.now, adminToken = '', reportToken = '', contactUrl = '', playUrl = '', limits = LIMITS, mp = null, mpWebhookSecret = '', mpPublicKey = '', signingKey = '', rokuApiKey = '', rsaKey = '', rokuFetch = undefined } = {}) {
+export function createLicenseHandler({ db, now = Date.now, adminToken = '', reportToken = '', contactUrl = '', playUrl = '', limits = LIMITS, mp = null, mpWebhookSecret = '', mpPublicKey = '', signingKey = '', rokuApiKey = '', rsaKey = '', rokuFetch = undefined, alert = createAlerts({ db, now }) } = {}) {
   const limiter = createLimiter(now)
   const sign = createSigner(signingKey)
   const rokuPay = createRokuPay({ apiKey: rokuApiKey, fetchImpl: rokuFetch, now })
   const signRsa = createRsaSigner(rsaKey)
-  const handleCheckout = createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret: mpWebhookSecret })
+  const handleCheckout = createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret: mpWebhookSecret, alert })
   const handleAdmin = createAdminRoutes({ db, now, adminToken, json: privateJson, checkout: handleCheckout })
   const handleApi = createApiRoutes({ db, now, json, limiter, checkout: handleCheckout })
   const handleInbox = createInboxRoutes({ db, now, json, limiter })
   const handleCustomer = createCustomerRoutes({ db, now, json, limiter, checkout: handleCheckout })
   const handleReports = createReportRoutes({ db, now, json: privateJson, reportToken })
 
+  /**
+   * Limites de aparelho novo (ver LIMITS), no banco: valem para o serviço todo e sobrevivem a reinícios.
+   * Devolve true se a rede passou do limite normal do dia (o aparelho nasce marcado); 429 nos tetos duros.
+   */
+  async function newDeviceGate(ip) {
+    const at = now()
+    const day = (bucket, key, limit) => hitLimit(db, { bucket, key, limit, windowMs: DAY_MS, now: at })
+    const v6 = ip.endsWith('::/64')
+    const network = v6 ? blockKey(ip) : ip
+    if (await day('deviceHard', network, limits.newDevicesHardPerNetworkDay)) {
+      await alert('device-hard', '[licença] uma rede passou do teto duro de aparelhos novos do dia e está recebendo 429: provável abuso.', DAY_MS)
+      throw tooMany('Muitos aparelhos novos desta rede hoje.')
+    }
+    const bulk =
+      (await day('device', ip, v6 ? limits.newDevicesPerDay : limits.newDevicesPerIPv4Day)) > 0 ||
+      (v6 && (await day('deviceBlock', network, limits.newDevicesPerIPv6BlockDay)) > 0)
+    if (bulk) {
+      await alert('device-bulk', '[licença] uma rede passou do limite normal de aparelhos novos hoje (provedor com CGNAT, hotel ou abuso). Os aparelhos funcionam, mas não contam nos ativos de parceiro.', DAY_MS)
+    }
+    if (await day(bulk ? 'deviceAllBulk' : 'deviceAll', '*', limits.newDevicesGlobalPerDay)) {
+      const which = bulk ? ' (redes acima do limite)' : ''
+      await alert(`device-all${bulk ? '-bulk' : ''}`, `[licença] teto diário de aparelhos novos${which} atingido: aparelhos novos estão recebendo 429. Se é crescimento real, suba LICENSE_NEW_DEVICES_PER_DAY.`, 3600 * 1000)
+      throw tooMany('Muitos aparelhos novos hoje. Tente de novo mais tarde.')
+    }
+    return bulk
+  }
+
   /** Aparelho da chave; cria com 7 dias de teste na primeira vez (reinstalar acha o mesmo). */
   async function ensureDevice(deviceKey, platform, ip) {
+    let bulk = false
     for (let attempt = 0; attempt < 5; attempt++) {
       const found = await findDevice(db, deviceKey)
       if (found) {
@@ -102,22 +134,10 @@ export function createLicenseHandler({ db, now = Date.now, adminToken = '', repo
         if (!found.last_seen_at || found.last_seen_at < at - DAY_MS) await db.prepare('UPDATE devices SET last_seen_at = ? WHERE device_key = ?').bind(at, deviceKey).run()
         return found
       }
-      // No banco (não na memória do isolate): o limite vale para o serviço todo e sobrevive a reinícios.
-      if (attempt === 0 && (await hitLimit(db, { bucket: 'device', key: ip, limit: ip.includes(':') ? limits.newDevicesPerDay : limits.newDevicesPerIPv4Day, windowMs: DAY_MS, now: now() }))) {
-        throw Object.assign(new Error('Muitos aparelhos novos desta rede hoje.'), { status: 429 })
-      }
-      if (attempt === 0 && ip.endsWith('::/64') && (await hitLimit(db, { bucket: 'deviceBlock', key: blockKey(ip), limit: limits.newDevicesPerIPv6BlockDay, windowMs: DAY_MS, now: now() }))) {
-        throw Object.assign(new Error('Muitos aparelhos novos desta rede hoje.'), { status: 429 })
-      }
-      // Teto do serviço todo (auditoria RFC-025, item 3): muitas redes juntas não inflam os ativos de um parceiro sem
-      // limite. shortcut: valor fixo; se o crescimento real chegar perto, subir aqui (ou ler de variável).
-      if (attempt === 0 && (await hitLimit(db, { bucket: 'deviceAll', key: '*', limit: limits.newDevicesGlobalPerDay, windowMs: DAY_MS, now: now() }))) {
-        console.warn('[licença] teto diário de aparelhos novos atingido: confira se é crescimento real ou ataque')
-        throw Object.assign(new Error('Muitos aparelhos novos hoje. Tente de novo mais tarde.'), { status: 429 })
-      }
+      if (attempt === 0) bulk = await newDeviceGate(ip)
       const at = now()
       const code = generateCode(null, DEVICE_CODE_LENGTH)
-      await insertDevice(db, { deviceKey, code, platform, now: at, trialEndsAt: at + TRIAL_MS })
+      await insertDevice(db, { deviceKey, code, platform, now: at, trialEndsAt: at + TRIAL_MS, bulkAt: bulk ? at : null })
     }
     throw new Error('não foi possível criar o aparelho')
   }
@@ -174,7 +194,8 @@ export function createLicenseHandler({ db, now = Date.now, adminToken = '', repo
     },
     '/v1/entry': async (body, ip) => {
       const result = await access(body, ip)
-      if (result.access !== 'partner') return json(200, { recorded: false })
+      // Aparelho de rede acima do limite do dia (bulk_at) não conta: é por onde se inflariam os ativos de um parceiro.
+      if (result.access !== 'partner' || result.device.bulk_at) return json(200, { recorded: false })
       await upsertEntry(db, {
         deviceKey: result.device.device_key,
         partnerId: result.partner.id,
@@ -245,5 +266,12 @@ export function createLicenseHandler({ db, now = Date.now, adminToken = '', repo
   }
   handle.recheckRefunds = () => handleCheckout.recheckRefunds()
   handle.warnStuckOrders = () => handleCheckout.warnStuckOrders()
+  /** Cron: avisa quando o dia passou de 80% do teto geral de aparelhos novos (antes de começar a dar 429). */
+  handle.checkDeviceCap = async () => {
+    const row = await db.prepare("SELECT window_start, count FROM rate_limits WHERE bucket = 'deviceAll' AND key = '*'").first()
+    if (!row || now() - row.window_start >= DAY_MS || row.count < limits.newDevicesGlobalPerDay * 0.8) return
+    await alert('device-all-80', `[licença] ${row.count} aparelhos novos desde o início da janela de 24 h: passou de 80% do teto diário (${limits.newDevicesGlobalPerDay}). Se é crescimento real, suba LICENSE_NEW_DEVICES_PER_DAY.`, DAY_MS)
+  }
+  handle.alert = alert
   return handle
 }
