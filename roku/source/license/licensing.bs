@@ -187,7 +187,8 @@ namespace licensing
     function recoveryState(purchases as object) as string
         state = ""
         for each p in purchases
-            if utils.isObject(p) and p.inDunning = true then
+            ' A Roku pode mandar inDunning como texto ("true"/"false"): comparar texto com booleano fechava o app.
+            if utils.isObject(p) and LCase(Box(p.inDunning).toStr()) = "true" then
                 if LCase(utils.textOr(p.status, "valid")) = "valid" then
                     if state = "" then state = "grace"
                 else
@@ -217,7 +218,7 @@ namespace licensing
     ' Estado salvo só vale se a assinatura conferir para ESTE aparelho (editar o registro não libera nada).
     ' Sem reconferir a sigRsa: o refresh já conferiu antes de gravar, o registro do app é isolado por canal, e o
     ' roRSA não existe no render thread (Início e Conta leem daqui; no aparelho o app travava ao abrir).
-    function loadSaved(store as object, deviceKey as string) as object
+    function loadSaved(store as object) as object
         saved = store.get(licensing.STATE_KEY)
         state = licensing.emptyState()
         if utils.isObject(saved) then state = licensing.stateFrom(saved)
@@ -230,7 +231,7 @@ namespace licensing
     ' Transporte: { send(method, url, timeoutMs, headers, body) } (net.urlTransport).
     function refresh(transport as object, store as object, base as string, active as dynamic, transactionId as string, now as dynamic) as object
         deviceKey = device.getDeviceKey(store)
-        state = licensing.loadSaved(store, deviceKey)
+        state = licensing.loadSaved(store)
         at = licensing.number(now)
         if at > state.lastSeen then
             state.lastSeen = at

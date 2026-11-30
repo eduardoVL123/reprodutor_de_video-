@@ -147,6 +147,23 @@ namespace session
         store.set(session.SAVED_LISTS_KEY, lists)
     end sub
 
+    ' Id da lista Xtream: o da lista já salva do mesmo servidor e usuário (histórico e escolhas dos pais moram nele); o
+    ' antigo (símbolos viram "_") quando livre; senão um hash, porque "a-b.com" e "a.b.com" davam o mesmo id e uma lista
+    ' apagava a outra (xtreamListId do web).
+    function xtreamListId(store as object, baseUrl as string, username as string) as string
+        listId = CreateObject("roRegex", "[^a-z0-9_]", "i").replaceAll("list_" + baseUrl + "_" + username, "_")
+        taken = false
+        for each item in session.readSavedLists(store)
+            if utils.isObject(item) then
+                id = utils.textOr(item.id, "")
+                if id <> "" and utils.textOr(item.baseUrl, "") = baseUrl and utils.textOr(item.username, "") = username then return id
+                if id = listId then taken = true
+            end if
+        end for
+        if taken then return "list_" + xtream.hashText(baseUrl + Chr(10) + username)
+        return listId
+    end function
+
     function readSavedLists(store as object) as object
         lists = store.get(session.SAVED_LISTS_KEY)
         if GetInterface(lists, "ifArray") = invalid then return []
@@ -250,7 +267,7 @@ namespace session
         username = utils.textOr(resolved.username, "").trim()
         password = utils.textOr(resolved.password, "")
         if label = "" then label = username + " @ " + session.hostOf(auth.baseUrl, auth.baseUrl)
-        listId = CreateObject("roRegex", "[^a-z0-9_]", "i").replaceAll("list_" + auth.baseUrl + "_" + username, "_")
+        listId = session.xtreamListId(store, auth.baseUrl, username)
         session.saveList(store, { id: listId, type: "xtream", label: label, baseUrl: auth.baseUrl, resolvedUrl: auth.resolvedUrl, username: username, password: password, passwordEnc: invalid, insecure: auth.insecure, updatedAt: session.nowIso() })
         ' TODO(D6): conta possivelmente diferente: descartar o player anterior antes da sessão nova.
         current = { id: listId, type: "xtream", label: label, baseUrl: auth.baseUrl, resolvedUrl: auth.resolvedUrl, username: username, password: password, userInfo: auth.userInfo, serverInfo: auth.serverInfo, savedAt: session.nowIso() }

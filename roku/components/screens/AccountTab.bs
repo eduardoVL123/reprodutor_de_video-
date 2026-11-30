@@ -6,7 +6,6 @@ import "pkg:/source/device/storage.bs"
 import "pkg:/source/session/session.bs"
 import "pkg:/source/profiles/profiles.bs"
 import "pkg:/source/config.bs"
-import "pkg:/source/device/device.bs"
 import "pkg:/source/license/licensing.bs"
 
 ' Medidas do AccountScreen.vue em px (1920×1080): coluna de 704 em x 664 (max-w-[56rem] centrado, px-24), linhas
@@ -30,7 +29,12 @@ sub init()
     ' fecharia o app).
     m.focusId = "acc-profile"
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.global.observeField("profile", "onProfileChanged")
+    m.global.observeFieldScoped("profile", "onProfileChanged")
+end sub
+
+' Aba fechada pelo Início (closeTab): sem isto cada abertura seguia ouvindo o perfil e reconstruía escondida.
+sub stopTab()
+    m.global.unobserveFieldScoped("profile")
 end sub
 
 function currentProfile() as object
@@ -94,7 +98,7 @@ end sub
 ' "Assinar" abre o Roku Pay (exigência da Roku; o web não tem). Devolve o y da próxima seção.
 function renderLicense(top as float) as float
     store = storage.create()
-    state = licensing.loadSaved(store, device.getDeviceKey(store))
+    state = licensing.loadSaved(store)
     status = account.licenseStatus(state)
     heading("ASSINATURA", 668, top)
     cardTop = top + 40

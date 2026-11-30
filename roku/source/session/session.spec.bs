@@ -66,6 +66,15 @@ namespace tests
             m.assertEqual(result.session.type, "xtream")
         end function
 
+        @it("servidor diferente com o mesmo id antigo ganha outro id; a lista já salva mantém o seu")
+        function _()
+            m.store.set(session.SAVED_LISTS_KEY, [{ id: "list_http___a_b_com_u", type: "xtream", baseUrl: "http://a-b.com", username: "u" }])
+            m.assertEqual(session.xtreamListId(m.store, "http://a-b.com", "u"), "list_http___a_b_com_u")
+            other = session.xtreamListId(m.store, "http://a.b.com", "u")
+            m.assertNotEqual(other, "list_http___a_b_com_u")
+            m.assertEqual(other, "list_" + xtream.hashText("http://a.b.com" + Chr(10) + "u"))
+        end function
+
         @it("entrar de novo na mesma conta não duplica a lista")
         function _()
             t = tests.fakeTransport(tests.okLoginAt(tests.SERVER))

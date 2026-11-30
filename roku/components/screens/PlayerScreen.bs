@@ -364,6 +364,7 @@ sub closePlayer()
     m.osdTimer.control = "stop"
     m.watchdog.control = "stop"
     m.video.control = "stop"
+    m.queueTask = invalid ' resposta de uma Task da fila ainda no ar não dá play no player fechado
     m.top.navigate = { action: "back" }
 end sub
 

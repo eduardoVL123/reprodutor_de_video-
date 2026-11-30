@@ -11,7 +11,6 @@ import "pkg:/source/favorites/favorites.bs"
 import "pkg:/source/parental/parental.bs"
 import "pkg:/source/player/playerState.bs"
 import "pkg:/source/config.bs"
-import "pkg:/source/device/device.bs"
 import "pkg:/source/license/licensing.bs"
 
 ' Medidas da aba Início do web em px (1920×1080): menu w-[7rem] (aberto w-[19rem]), conteúdo a partir de x 176,
@@ -31,8 +30,10 @@ sub init()
     m.tab = "home"
     m.catalogTab = invalid
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.global.observeField("profile", "onProfileChanged")
-    m.global.observeField("parental", "onParentalChanged")
+    ' Scoped: a tela trocada por resetTo/replaceScreen para de ouvir em stopHome (sem isso cada Início antigo seguia
+    ' vivo, recarregando fileiras e consultando a licença).
+    m.global.observeFieldScoped("profile", "onProfileChanged")
+    m.global.observeFieldScoped("parental", "onParentalChanged")
     m.rails = []
     m.heroItem = invalid
     ' Sem histórico (instalação nova) o loadHistory não define: o onHero quebrava com "and" em Invalid e o app fechava.
@@ -83,9 +84,8 @@ sub startLicense()
     store = storage.create()
     active = session.hydrate(store)
     if active = invalid then return
-    saved = licensing.loadSaved(store, device.getDeviceKey(store))
+    saved = licensing.loadSaved(store)
     reason = licensing.blockReason(saved, licensing.listHost(active), licensing.isDemo(active, config.demoPlaylistUrl()), licensing.nowMs(), true)
-    checkRecovery()
     m.licenseTimer = m.top.createChild("Timer")
     m.licenseTimer.duration = licensing.RECHECK_S
     m.licenseTimer.repeat = true
@@ -99,6 +99,8 @@ sub startLicense()
         m.activationTimer.observeField("fire", "onActivationTimer")
         m.activationTimer.control = "start"
     else
+        ' Bloqueado: a ActivationScreen já busca as compras e pede a recuperação; aqui abriria o diálogo duas vezes.
+        checkRecovery()
         refreshLicense()
     end if
 end sub
@@ -1026,6 +1028,16 @@ sub openTab(section as string)
     m.focusId = "tab"
     renderMenu()
     m.catalogTab.setFocus(true)
+end sub
+
+' Tela saindo da pilha (MainScene.stopScreen): fecha a aba e para o que seguiria rodando escondido.
+sub stopHome()
+    closeTab()
+    m.global.unobserveFieldScoped("profile")
+    m.global.unobserveFieldScoped("parental")
+    for each timer in [m.licenseTimer, m.activationTimer, m.entryTimer]
+        if timer <> invalid then timer.control = "stop"
+    end for
 end sub
 
 sub closeTab()

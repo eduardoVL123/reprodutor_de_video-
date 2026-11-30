@@ -13,7 +13,6 @@ import "pkg:/source/device/errorLog.bs"
 import "pkg:/source/account/account.bs"
 import "pkg:/source/pairing/pairing.bs"
 import "pkg:/source/profiles/profiles.bs"
-import "pkg:/source/device/device.bs"
 import "pkg:/source/license/licensing.bs"
 import "pkg:/source/nav/launch.bs"
 import "pkg:/source/player/playerState.bs"
@@ -254,7 +253,7 @@ sub showDiagnostics()
         dialog.observeField("wasClosed", "onDialogClosed")
     end if
     store = storage.create()
-    dialog.message = account.diagnosticsLines(errors, licensing.loadSaved(store, device.getDeviceKey(store)).code, "roku")
+    dialog.message = account.diagnosticsLines(errors, licensing.loadSaved(store).code, "roku")
     dialog.buttons = account.diagnosticsButtons(errors.count())
     m.top.dialog = dialog
 end sub
