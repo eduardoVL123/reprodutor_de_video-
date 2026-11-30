@@ -42,6 +42,9 @@ android {
     }
     buildTypes {
         debug {
+            // Pacote próprio: a chave de debug é pública (está no repositório), então um APK de debug com o pacote de
+            // produção permitiria a qualquer um assinar uma "atualização" falsa do app instalado (auditoria RFC-025, item 6).
+            applicationIdSuffix ".debug"
             signingConfig signingConfigs.debug
         }
         release {

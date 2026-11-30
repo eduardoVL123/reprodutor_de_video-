@@ -76,6 +76,11 @@ describe('Android — nome do pacote por destino', () => {
     expect(ci).toMatch(/run: \.\/gradlew assembleRelease\s*$/m)
   })
 
+  it('APK de debug (chave pública) tem pacote próprio e não instala por cima do app de produção', () => {
+    const gradle = read('android/app/build.gradle')
+    expect(gradle).toMatch(/debug \{[^}]*applicationIdSuffix "\.debug"[^}]*signingConfig signingConfigs\.debug/)
+  })
+
   it('APK da Amazon: versão de loja com com.playerpulse.app, sem sobrescrever o APK do Downloader', () => {
     const ci = read('.github/workflows/build-apk.yml')
     const at = (text) => {
