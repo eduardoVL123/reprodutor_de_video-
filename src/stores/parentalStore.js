@@ -98,7 +98,8 @@ export const useParentalStore = defineStore('parental', () => {
   }
 
   /** Ainda não há PIN: o primeiro que o usuário digitar vira o PIN (não existe PIN de fábrica). */
-  const needsPin = () => !pinHash.value
+  // Com a leitura em andamento o PIN salvo ainda não chegou: sem `unreadable`, o primeiro PIN digitado sobrescrevia o dos pais.
+  const needsPin = () => !unreadable && !pinHash.value
 
   async function savePin(pin) {
     pinHash.value = await hashPin(pin)

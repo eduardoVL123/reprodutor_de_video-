@@ -122,6 +122,26 @@ describe('playerStore — "Continuar assistindo"', () => {
     expect(player.getSavedTime(50, 'vod')).toBe(900)
   })
 
+  it('carga velha terminando antes da nova não libera o histórico no meio (troca rápida de perfil)', async () => {
+    const { usePlayerStore } = await setup()
+    const { storage } = await import('@/services/storage')
+    const player = usePlayerStore()
+    await player.hydrate(true)
+    const pending = []
+    const get = vi.spyOn(storage, 'get').mockImplementation(() => new Promise((resolve) => pending.push(resolve)))
+    const older = player.hydrate(true)
+    const newer = player.hydrate(true)
+    pending.splice(0, 2).forEach((resolve) => resolve(null)) // a carga velha termina primeiro
+    await older
+    player.playItem(MOVIE)
+    player.saveProgress(900, 5400) // a nova ainda lê: tem de esperar por ela
+    pending.forEach((resolve) => resolve(null))
+    get.mockRestore()
+    await newer
+    await Promise.resolve()
+    expect(player.getSavedTime(50, 'vod')).toBe(900)
+  })
+
   it('salva o progresso no item indicado, mesmo que o player já esteja em outro', async () => {
     const { usePlayerStore } = await setup()
     const player = usePlayerStore()

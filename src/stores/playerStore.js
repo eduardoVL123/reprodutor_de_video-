@@ -61,7 +61,7 @@ export const usePlayerStore = defineStore('player', () => {
     const queueKey = getQueueKey()
     const historyKey = getHistoryKey()
 
-    hydrating = Promise.all([
+    const mine = (hydrating = Promise.all([
       storage.get(queueKey),
       storage.get(historyKey),
     ])
@@ -110,10 +110,12 @@ export const usePlayerStore = defineStore('player', () => {
       })
       .catch((err) => console.warn('[player] Falha ao ler fila ou histórico:', err))
       .then(() => {
+        // Carga velha terminando depois de uma nova (troca rápida de perfil): só a última libera o histórico.
+        if (hydrating !== mine) return
         hydrated = true
         hydrating = null
-      })
-    return hydrating
+      }))
+    return mine
   }
 
   const saveSeq = {}

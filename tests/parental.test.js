@@ -22,6 +22,20 @@ describe('parentalStore', () => {
     expect(parental.blockedIds('vod', CATS)).toEqual(['2'])
   })
 
+  it('PIN digitado enquanto a leitura não terminou não substitui o PIN salvo dos pais', async () => {
+    const { useParentalStore } = await import('@/stores/parentalStore')
+    const first = useParentalStore()
+    await first.load('p1')
+    expect(await first.checkPin('2580')).toBe(true) // pais criam o PIN
+    setActivePinia(createPinia()) // app aberto de novo
+    const parental = useParentalStore()
+    const loading = parental.load('p1')
+    expect(parental.needsPin()).toBe(false)
+    expect(await parental.checkPin('1111')).toBe(false)
+    await loading
+    expect(await parental.checkPin('2580')).toBe(true)
+  })
+
   it('sem PIN de fábrica: abrir a categoria não cria PIN (quem cria é o Controle parental); depois só ele desbloqueia', async () => {
     const { useParentalStore } = await import('@/stores/parentalStore')
     const parental = useParentalStore()

@@ -73,6 +73,7 @@ export function usePairing() {
   }
 
   function expire() {
+    run++ // consulta ainda no ar não reagenda nem tenta abrir com keys = null
     clearTimers()
     keys = null
     secondsLeft.value = 0
