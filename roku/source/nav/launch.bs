@@ -9,8 +9,14 @@ namespace launch
         return name = "FtueScreen" or name = "LoginScreen" or name = "PairScreen" or name = "ProfileScreen" or name = "ActivationScreen"
     end function
 
+    ' Primeira tela de um aparelho sem lista (termos ou login): para ele é a página inicial, e o teste automático da Roku
+    ' (aparelho zerado, ninguém aperta nada) mede a abertura até ela desenhar.
+    function isLandingScreen(name as string) as boolean
+        return name = "FtueScreen" or name = "LoginScreen" or name = "PairScreen"
+    end function
+
     function create() as object
-        return { dialog: false, done: false }
+        return { dialog: false, done: false, started: false }
     end function
 
     ' Uma tela ficou por cima (topo da pilha), e o Início já desenhou (homeReady)? Devolve os beacons a disparar agora,
@@ -18,6 +24,13 @@ namespace launch
     function onTop(state as object, name as string, homeReady as boolean) as object
         beacons = []
         if state.done then return beacons
+        first = not state.started
+        state.started = true
+        if first and launch.isLandingScreen(name) then
+            state.done = true
+            beacons.push("AppLaunchComplete")
+            return beacons
+        end if
         if launch.isDialogScreen(name) then
             if not state.dialog then
                 state.dialog = true

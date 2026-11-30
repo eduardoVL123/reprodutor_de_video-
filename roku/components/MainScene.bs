@@ -15,6 +15,7 @@ import "pkg:/source/pairing/pairing.bs"
 import "pkg:/source/profiles/profiles.bs"
 import "pkg:/source/license/licensing.bs"
 import "pkg:/source/nav/launch.bs"
+import "pkg:/source/config.bs"
 import "pkg:/source/player/playerState.bs"
 
 sub init()
@@ -62,12 +63,21 @@ sub renderOffline()
     group.translation = [(1920 - width) / 2, 56]
 end sub
 
-' Como a guarda do router do web: sem o aceite dos termos só o FTUE; sem sessão salva, o login; senão a home.
+' Sem sessão salva, o login (com o botão da demonstração); lista própria sem o aceite dos termos, o FTUE; senão a home.
+' Na Roku os termos vêm quando a pessoa entra na lista dela, não na abertura: o teste automático da Roku (aparelho
+' zerado, ninguém aperta nada) abre o link direto da demonstração e não pode ficar parado nos termos.
 function initialScreen() as string
-    store = storage.create()
-    if not ftue.isAccepted(store.get(ftue.STORAGE_KEY)) then return "FtueScreen"
-    if session.hydrate(store) = invalid then return phonePairing.loginScreen()
+    if session.hydrate(storage.create()) = invalid then return phonePairing.loginScreen()
+    if needsTerms() then return "FtueScreen"
     return "HomeScreen"
+end function
+
+' A lista aberta é a da pessoa (não a demonstração, que é conteúdo nosso) e os termos ainda não foram aceitos.
+function needsTerms() as boolean
+    store = storage.create()
+    if ftue.isAccepted(store.get(ftue.STORAGE_KEY)) then return false
+    current = session.hydrate(store)
+    return current <> invalid and not licensing.isDemo(current, config.demoPlaylistUrl())
 end function
 
 ' Abre uma tela por cima da atual; a anterior fica escondida e volta com o Voltar.
@@ -111,13 +121,18 @@ sub onDeepLinkResult(event as object)
     result = event.getData()
     m.deepLinkTask = invalid
     if not utils.isObject(result.item) then return
-    current = topScreen()
     ' Termos, login e bloqueio da licença, mesmo embaixo de outra tela: o deep link não passa por cima deles.
     names = []
     for i = 0 to m.screens.getChildCount() - 1
         names.push(m.screens.getChild(i).subtype())
     end for
+    ' Item da demonstração com o login aberto (aparelho sem lista: a Task acabou de entrar nela): o Início fica embaixo.
+    if result.demo = true and not launch.deepLinkAllowed(names) then
+        resetTo("HomeScreen")
+        names = [topScreen().subtype()]
+    end if
     if not launch.deepLinkAllowed(names) then return
+    current = topScreen()
     if result.section = "series" then
         request = { screen: "DetailsScreen", params: { item: result.item, section: "series" } }
     else
@@ -175,6 +190,8 @@ end sub
 ' As cargas antigas que ainda rodam gravam na pasta da lista delas (catalog.contextFor); a vez de baixar cada seção
 ' fica livre para a lista nova não esperar por elas.
 sub resetTo(screenName as string)
+    ' Toda entrada numa lista (login, gerenciador, celular) termina aqui no Início: lista própria pede o aceite antes.
+    if screenName = "HomeScreen" and needsTerms() then screenName = "FtueScreen"
     for i = 0 to m.screens.getChildCount() - 1
         stopScreen(m.screens.getChild(i))
     end for
