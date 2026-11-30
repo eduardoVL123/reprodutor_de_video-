@@ -3,6 +3,7 @@ import "pkg:/source/utils/types.bs"
 import "pkg:/source/utils/formatTime.bs"
 import "pkg:/source/config.bs"
 import "pkg:/source/pairing/pairing.bs"
+import "pkg:/source/pairing/qr.bs"
 
 ' Medidas de PairPanel.vue no cartão do login (px-14 py-12): título text-tv-lg black, texto text-tv-sm neutral-400,
 ' QR de 20rem (320) com a margem de 4 módulos, à direita o endereço (mono, accent-soft), o código (mono black, tracking)
@@ -318,26 +319,13 @@ function renderWaiting(parent as object, y as float, width as float) as float
         white.translation = [offset, y + offset]
         white.width = side
         white.height = side
-        ' Um retângulo por trecho escuro de cada linha (bem menos nós que um por módulo).
-        for r = 0 to size - 1
-            line = m.qrRows[r]
-            c = 0
-            while c < size
-                if Mid(line, c + 1, 1) = "1" then
-                    span = 1
-                    while c + span < size and Mid(line, c + span + 1, 1) = "1"
-                        span = span + 1
-                    end while
-                    dark = parent.createChild("Rectangle")
-                    dark.color = ui.BLACK
-                    dark.translation = [offset + (c + 4) * module, y + offset + (r + 4) * module]
-                    dark.width = span * module
-                    dark.height = module
-                    c = c + span
-                else
-                    c = c + 1
-                end if
-            end while
+        ' Áreas escuras juntadas em retângulos de várias linhas (qr.rects): poucos nós para aparelho fraco.
+        for each area in qr.rects(m.qrRows)
+            dark = parent.createChild("Rectangle")
+            dark.color = ui.BLACK
+            dark.translation = [offset + (area.x + 4) * module, y + offset + (area.y + 4) * module]
+            dark.width = area.w * module
+            dark.height = area.h * module
         end for
     else
         ui.panel(parent, "card", 0, y, QR_BOX, QR_BOX)
