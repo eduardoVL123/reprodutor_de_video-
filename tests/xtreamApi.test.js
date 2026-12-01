@@ -244,3 +244,28 @@ describe('xtreamApi — painel sem https de verdade (Cloudflare 525)', () => {
     expect((await apiRequest('https://srv.test', { username: 'u', password: 'p' })).resolvedUrl).toBe('http://srv.test')
   })
 })
+
+describe('xtreamApi — https que não responde (ystarte.top, 2026-11-10)', () => {
+  const ok = () => jsonResponse({ user_info: { auth: 1, status: 'Active' }, server_info: {} })
+
+  it('login com https: porta 443 muda (timeout) cai para http, que responde, em vez de dizer "servidor demorou"', async () => {
+    const fetchMock = vi.fn((url) => (String(url).startsWith('https://') ? new Promise(() => {}) : Promise.resolve(ok())))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { authenticate } = await import('@/services/xtreamApi')
+
+    const result = await authenticate({ dns: 'https://srv.test', username: 'u', password: 'p', timeoutMs: 50 })
+
+    expect(String(fetchMock.mock.calls[0][0]).startsWith('https://srv.test/')).toBe(true)
+    expect(result.resolvedUrl).toBe('http://srv.test') // vídeos e catálogo seguem pelo http que funciona
+    expect(result.insecure).toBe(true) // a tela avisa que a senha vai sem TLS
+  })
+
+  it('http também mudo: o erro continua sendo o timeout do https (o que o usuário digitou)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { apiRequest } = await import('@/services/xtreamApi')
+
+    await expect(apiRequest('https://srv.test', { username: 'u', password: 'p' }, { timeoutMs: 50 })).rejects.toMatchObject({ code: 'TIMEOUT_ERROR' })
+  })
+})
