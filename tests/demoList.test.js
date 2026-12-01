@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { parseM3u } from '@/services/m3uParser'
 
 const demoRoot = resolve('docs/demo')
-const rawBase = 'https://raw.githubusercontent.com/eduardoVL123/reprodutor_de_video-/main/docs/demo/'
+const rawBase = 'https://downloads.pulseplayer.com.br/demo/'
 
 describe('lista real de demonstração (RFC-026)', () => {
   it('oferece 16 itens com capa, 7 grupos e os dois HLS atuais', async () => {

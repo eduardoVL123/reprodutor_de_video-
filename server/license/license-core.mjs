@@ -55,7 +55,8 @@ export const LICENSE_HEADERS = {
 export const SITE_CSP = `${PAGE_CSP}; img-src 'self'`
 /** Páginas HTML: além dos de cima, isola a janela de quem abriu o site. */
 export const PAGE_HEADERS = { ...LICENSE_HEADERS, 'Cross-Origin-Opener-Policy': 'same-origin' }
-export const APK_URL = 'https://github.com/eduardoVL123/reprodutor_de_video-/releases/download/v2.0.0/pulse-player.apk'
+// R2 da Cloudflare (bucket pulse-downloads), não o release do GitHub: o repositório pode ficar privado. O CI sobe o APK.
+export const APK_URL = 'https://downloads.pulseplayer.com.br/pulse-player.apk'
 const PLANS_ROUTE =new RegExp(`^/a/([${CODE_ALPHABET}]{${DEVICE_CODE_LENGTH}})$`)
 
 export function json(status, body, extra = {}) {
