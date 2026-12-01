@@ -111,6 +111,7 @@ describe('detecção de celular', () => {
     [PIXEL, 5, true],
     [IPHONE, 5, true],
     [ANDROID_TV_WEBVIEW, 0, false], // diz "Mobile", mas TV não tem tela de toque
+    [`${ANDROID_TV_WEBVIEW} PulsePlayerTV`, 5, false], // emulador/TV com toque: prevalece a identificação nativa
     [ANDROID_TV, 0, false],
     [TABLET, 10, true], // RFC-023: tablet usa o layout de celular (deitado e em pé)
     [TIZEN, 0, false],
@@ -127,7 +128,7 @@ describe('detecção de celular', () => {
     const tv = document.createElement('html')
 
     applyCompatClasses(phone, () => true, PIXEL, 5)
-    applyCompatClasses(tv, () => true, ANDROID_TV_WEBVIEW, 0)
+    applyCompatClasses(tv, () => true, `${ANDROID_TV_WEBVIEW} PulsePlayerTV`, 5)
 
     expect(phone.classList.contains('is-phone')).toBe(true)
     expect(tv.classList.contains('is-phone')).toBe(false)

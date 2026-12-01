@@ -17,8 +17,16 @@ const rootEl = ref(null)
 const pin = ref('')
 const error = ref('')
 const busy = ref(false)
+const previousFocus = document.activeElement
 let releaseBack = null
 let popScope = null
+
+function cancel() {
+  emit('cancel')
+  nextTick(() => {
+    if (previousFocus?.isConnected) previousFocus.focus()
+  })
+}
 
 async function confirm() {
   if (busy.value) return
@@ -37,7 +45,7 @@ async function confirm() {
 
 onMounted(() => {
   releaseBack = registerBackHandler(() => {
-    emit('cancel')
+    cancel()
     return true
   })
   nextTick(() => {
@@ -81,7 +89,7 @@ onBeforeUnmount(() => {
       </div>
       <p v-if="error" id="pin-error" class="mt-3 text-tv-sm text-red-400" role="alert">{{ error }}</p>
       <div data-focus-row="pin-actions" class="mt-6 flex justify-end gap-4 phone-portrait:flex-col-reverse phone-portrait:gap-2.5">
-        <button id="pin-cancel" type="button" class="tv-btn" @click="emit('cancel')">Cancelar</button>
+        <button id="pin-cancel" type="button" class="tv-btn" @click="cancel">Cancelar</button>
         <button id="pin-confirm" type="button" class="tv-btn tv-btn-primary" :disabled="busy" @click="confirm">Confirmar</button>
       </div>
     </div>

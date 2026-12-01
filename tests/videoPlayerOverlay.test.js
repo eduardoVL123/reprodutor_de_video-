@@ -7,6 +7,9 @@ async function setup({ withNavigation = false, castAvailable = false, phone = fa
   vi.doMock('@/utils/compat', async (importOriginal) => ({ ...(await importOriginal()), isPhone: () => phone }))
   const attachAndPlay = vi.fn(async () => {})
   const destroyEngine = vi.fn()
+  const setPlaybackAllowed = vi.fn((allowed) => {
+    if (!allowed) document.querySelector('video')?.pause()
+  })
   vi.doMock('@/composables/useVideoEngine', async () => {
     const { ref } = await import('vue')
     recovering = ref(false)
@@ -20,6 +23,7 @@ async function setup({ withNavigation = false, castAvailable = false, phone = fa
         recovering,
         attachAndPlay,
         destroyEngine,
+        setPlaybackAllowed,
       }),
     }
   })
@@ -44,6 +48,7 @@ async function setup({ withNavigation = false, castAvailable = false, phone = fa
     setPlayerOrientation: vi.fn(async () => {}),
     pipCallback: null,
     backgroundCallback: null,
+    foregroundCallback: null,
   }
   platform.onPictureInPictureChange = vi.fn((cb) => {
     platform.pipCallback = cb
@@ -51,6 +56,10 @@ async function setup({ withNavigation = false, castAvailable = false, phone = fa
   })
   platform.onAppBackground = vi.fn((cb) => {
     platform.backgroundCallback = cb
+    return vi.fn()
+  })
+  platform.onAppForeground = vi.fn((cb) => {
+    platform.foregroundCallback = cb
     return vi.fn()
   })
   vi.doMock('@/services/platform', () => platform)
@@ -62,7 +71,7 @@ async function setup({ withNavigation = false, castAvailable = false, phone = fa
   const { default: VideoPlayerOverlay } = await import('@/components/VideoPlayerOverlay.vue')
   const { usePlayerStore } = await import('@/stores/playerStore')
   const wrapper = mount(VideoPlayerOverlay, { global: { plugins: [pinia] }, attachTo: document.body })
-  return { wrapper, player: usePlayerStore(), attachAndPlay, destroyEngine, platform, cast }
+  return { wrapper, player: usePlayerStore(), attachAndPlay, destroyEngine, setPlaybackAllowed, platform, cast }
 }
 
 const MOVIE = { stream_id: 1, name: 'Filme', section: 'vod', directUrl: 'http://srv.test/a.mp4' }
@@ -194,6 +203,101 @@ describe('VideoPlayerOverlay — teclas de mídia do controle', () => {
 })
 
 describe('VideoPlayerOverlay — segundo plano e pop-up', () => {
+  it('OK recupera o foco após Home revelar os controles sem botão focado', async () => {
+    const { wrapper, player, platform } = await setup({ withNavigation: true })
+    player.playItem(MOVIE)
+    await flushPromises()
+    const el = video()
+    fakePlayback(el)
+    pressKey('Escape', 27)
+    await flushPromises()
+    platform.backgroundCallback()
+    el.dispatchEvent(new Event('pause'))
+    await flushPromises()
+    platform.foregroundCallback()
+    expect(document.activeElement).toBe(document.body)
+    expect(document.getElementById('player-osd')).not.toBeNull()
+
+    expect(pressKey('Enter', 13)).toBe(false)
+    await flushPromises()
+    expect(document.activeElement.id).toBe('osd-play-pause')
+    expect(el.play).not.toHaveBeenCalled()
+    expect(pressKey('Enter', 13)).toBe(true)
+    document.activeElement.click() // jsdom não executa o clique nativo do Enter.
+    await flushPromises()
+    expect(el.play).toHaveBeenCalledTimes(1)
+    expect(player.isOpen).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each(['background-primeiro', 'pip-primeiro'])('fechar PiP suspende o motor mesmo com eventos em ordem %s', async (order) => {
+    const { wrapper, player, platform, setPlaybackAllowed } = await setup({ phone: true })
+    player.playItem(MOVIE)
+    await flushPromises()
+    const el = video()
+    fakePlayback(el)
+    platform.pipCallback(true)
+    setPlaybackAllowed.mockClear()
+    if (order === 'background-primeiro') {
+      platform.backgroundCallback()
+      platform.pipCallback(false)
+    } else {
+      platform.pipCallback(false)
+      platform.backgroundCallback()
+    }
+    expect(setPlaybackAllowed).toHaveBeenLastCalledWith(false)
+    expect(el.pause).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('retornar do PiP à tela do app mantém o vídeo em reprodução', async () => {
+    const { wrapper, player, platform, setPlaybackAllowed } = await setup({ phone: true })
+    player.playItem(MOVIE)
+    await flushPromises()
+    const el = video()
+    fakePlayback(el)
+    platform.pipCallback(true)
+    platform.backgroundCallback()
+    setPlaybackAllowed.mockClear()
+    platform.foregroundCallback()
+    platform.pipCallback(false)
+    expect(setPlaybackAllowed).not.toHaveBeenCalledWith(false)
+    expect(el.pause).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('Home durante abertura suspende o motor; voltar espera um Play explícito', async () => {
+    const { wrapper, player, platform, setPlaybackAllowed } = await setup()
+    player.playItem(MOVIE)
+    await flushPromises()
+    const el = video()
+    fakePlayback(el, { paused: true })
+    setPlaybackAllowed.mockClear()
+    platform.backgroundCallback()
+    expect(setPlaybackAllowed).toHaveBeenLastCalledWith(false)
+    platform.foregroundCallback()
+    expect(setPlaybackAllowed).not.toHaveBeenCalledWith(true)
+    expect(el.play).not.toHaveBeenCalled()
+    await wrapper.find('#osd-play-pause').trigger('click')
+    expect(setPlaybackAllowed).toHaveBeenLastCalledWith(true)
+    expect(el.play).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('o celular em PiP mantém a reprodução quando chega um evento de segundo plano', async () => {
+    const { wrapper, player, platform, setPlaybackAllowed } = await setup({ phone: true })
+    player.playItem(MOVIE)
+    await flushPromises()
+    const el = video()
+    fakePlayback(el)
+    platform.pipCallback(true)
+    setPlaybackAllowed.mockClear()
+    platform.backgroundCallback()
+    expect(setPlaybackAllowed).not.toHaveBeenCalledWith(false)
+    expect(el.pause).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('pausa o vídeo quando o app vai para segundo plano', async () => {
     const { wrapper, player, platform } = await setup()
     player.playItem(MOVIE)

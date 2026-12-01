@@ -61,6 +61,24 @@ const LIVE = {
   containerExtension: 'm3u8',
 }
 
+it('HLS iniciado antes de Home não toca depois do import, buffer ou timer pendente', async () => {
+  vi.useFakeTimers()
+  const { useVideoEngine } = await import('@/composables/useVideoEngine')
+  const engine = useVideoEngine()
+  const video = document.createElement('video')
+  Object.defineProperty(video, 'buffered', { configurable: true, get: () => ({ length: 1, start: () => 0, end: () => 5 }) })
+  video.play = vi.fn(async () => {})
+  video.pause = vi.fn()
+  const opening = engine.attachAndPlay(video, LIVE)
+  engine.setPlaybackAllowed(false)
+  await opening
+  const hls = instances[instances.length - 1]
+  hls.emit(EVENTS.FRAG_BUFFERED)
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(video.play).not.toHaveBeenCalled()
+  engine.destroyEngine()
+})
+
 /** Canal ao vivo tocando por 5 s; depois o tempo para (o buffer secou). */
 async function startLiveAndPlay() {
   vi.useFakeTimers()
