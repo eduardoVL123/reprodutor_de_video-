@@ -4,6 +4,7 @@ import { usePairing } from '@/composables/usePairing'
 import { qrSvgData } from '@/utils/qrSvg'
 import { formatTime } from '@/utils/formatTime'
 import { isPhone } from '@/utils/compat'
+import { isDesktopApp } from '@/services/netEnv'
 import { isEditingTextField } from '@/utils/spatialNavigation'
 
 /**
@@ -26,6 +27,9 @@ const root = ref(null)
 
 /** No celular não há controle remoto e a câmera não lê a própria tela: o endereço vira link para o navegador. */
 const onPhone = isPhone()
+const onDesktop = isDesktopApp() // PC: teclado e mouse, sem controle remoto
+/** Endereço em pedaços terminados em "." ou "/": o <wbr> entre eles quebra a linha sem cortar palavra. */
+const urlParts = computed(() => (displayUrl.value || '').match(/[^./]+[./]?|[./]/g) || [])
 
 const qr = computed(() => {
   if (!pageUrl.value) return null
@@ -91,7 +95,9 @@ onMounted(() => {
         {{
           onPhone
             ? 'Toque no endereço, cole o link da sua lista no navegador e volte para o app.'
-            : 'Escaneie o código, cole o link da lista e pronto. Sem digitar no controle.'
+            : onDesktop
+              ? 'Escaneie o código, cole o link da lista e pronto.'
+              : 'Escaneie o código, cole o link da lista e pronto. Sem digitar no controle.'
         }}
       </p>
 
@@ -125,9 +131,9 @@ onMounted(() => {
             :href="pageUrl"
             target="_blank"
             rel="noopener"
-            class="tv-focusable block font-mono text-tv-base font-bold text-tv-accent-soft underline break-all"
-          >{{ displayUrl }}</a>
-          <p v-else id="pair-url" class="font-mono text-tv-base font-bold text-tv-accent-soft break-all">{{ displayUrl }}</p>
+            class="tv-focusable block font-mono text-tv-base font-bold text-tv-accent-soft underline break-words"
+          ><template v-for="(part, i) in urlParts" :key="i">{{ part }}<wbr /></template></a>
+          <p v-else id="pair-url" class="font-mono text-tv-base font-bold text-tv-accent-soft break-words"><template v-for="(part, i) in urlParts" :key="i">{{ part }}<wbr /></template></p>
           <p class="mt-4 text-tv-xs text-neutral-500">código</p>
           <p
             id="pair-code"

@@ -56,6 +56,9 @@ describe('PairPanel — esperando o celular', () => {
     await mountPanel()
 
     expect(wrapper.find('#pair-url').text()).toBe('pulse.test/K7M2QP')
+    // Quebra só depois de "." e "/" (nunca no meio da palavra, como "pulse-pair.puls / eplayer")
+    expect(wrapper.find('#pair-url').html()).toContain('pulse.<wbr>test/<wbr>K7M2QP')
+    expect(wrapper.find('#pair-url').classes()).not.toContain('break-all')
     expect(wrapper.find('#pair-code').text()).toBe('K7M2QP')
     expect(wrapper.text()).toContain('Aguardando')
     expect(wrapper.text()).toContain('09:42')

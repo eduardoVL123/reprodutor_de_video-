@@ -375,7 +375,7 @@ defineExpose({ open, close, isOpen })
           </div>
 
           <template v-else>
-            <p class="text-tv-xs text-neutral-400 mb-3 phone:hidden">
+            <p class="text-tv-xs text-neutral-400 mb-3 phone:hidden desktop:hidden">
               Navegue com as setas e pressione OK para abrir o teclado
             </p>
 

@@ -121,7 +121,7 @@ onBeforeUnmount(() => auth.clearError())
               Informe o endereço do seu servidor ou a URL de uma playlist M3U.
             </p>
           </template>
-          <p v-if="!onPhone" class="mt-2 text-tv-xs text-neutral-500 flex items-center gap-2">
+          <p v-if="!onPhone" class="desktop:hidden mt-2 text-tv-xs text-neutral-500 flex items-center gap-2">
             <svg class="w-4 h-4 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="2" y="4" width="20" height="16" rx="2" />
               <line x1="6" y1="8" x2="6.01" y2="8" />
@@ -165,7 +165,7 @@ onBeforeUnmount(() => auth.clearError())
               {{ snippet }}
             </button>
           </div>
-          <p v-if="!onPhone" class="text-tv-xs text-neutral-500">
+          <p v-if="!onPhone" class="desktop:hidden text-tv-xs text-neutral-500">
             Dica: no app de controle remoto da sua TV no celular, dá para digitar com o teclado do celular.
           </p>
 

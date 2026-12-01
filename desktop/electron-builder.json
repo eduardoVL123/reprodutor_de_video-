@@ -1,0 +1,20 @@
+{
+  "appId": "com.pulseplayer.app",
+  "productName": "Pulse Player",
+  "extraMetadata": { "description": "Reprodutor de mídia para Windows. Nenhum conteúdo é fornecido pelo aplicativo." },
+  "directories": { "output": "release", "buildResources": "desktop/build" },
+  "files": ["dist/**", "desktop/main.cjs", "desktop/preload.cjs", "desktop/rules.cjs", "package.json", "!node_modules/**"],
+  "publish": null,
+  "win": { "icon": "desktop/build/icon.png", "target": [{ "target": "appx", "arch": ["x64"] }] },
+  "appx": {
+    "applicationId": "PulsePlayer",
+    "identityName": "eduardovalerio.PulsePlay",
+    "publisher": "CN=941CB951-DCD3-4431-9FB2-EA6603853ACB",
+    "publisherDisplayName": "eduardo_valerio",
+    "displayName": "Pulse Play",
+    "backgroundColor": "#0B0F0C",
+    "languages": ["pt-BR"],
+    "minVersion": "10.0.17763.0",
+    "maxVersionTested": "10.0.26100.0"
+  }
+}

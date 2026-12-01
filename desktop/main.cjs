@@ -2,27 +2,19 @@
 const { app, BrowserWindow, session, shell, ipcMain } = require('electron')
 const { execFile } = require('node:child_process')
 const path = require('node:path')
+const { withCors, isAppUrl, externalUrl, parseMachineGuid } = require('./rules.cjs')
+
+// Domínios na Cloudflare publicam registro DNS HTTPS, e o Chromium troca http:// por https:// sozinho ao vê-lo.
+// Muitos painéis não têm https (a Cloudflare devolve 525/522): a lista que abre no APK e na TV falhava no PC.
+app.commandLine.appendSwitch('disable-features', 'UseDnsHttpsSvcb')
 
 const PARTITION = 'persist:pulse'
 const INDEX = path.join(__dirname, '..', 'dist', 'index.html')
 
-/**
- * Servidores Xtream quase nunca mandam CORS. Como o MainActivity do APK, o app lê as respostas sem CORS: aqui os
- * cabeçalhos são acrescentados na resposta (nunca `webSecurity: false`, que desligaria a proteção da página toda).
- * Preflight (OPTIONS) vira 204, porque muitos painéis respondem 404/405 a ele.
- */
+/** Sem CORS, como no APK (regras em rules.cjs). */
 function allowCors(ses) {
   ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-    const headers = {}
-    for (const [name, value] of Object.entries(details.responseHeaders || {})) {
-      if (!/^access-control-/i.test(name)) headers[name] = value
-    }
-    headers['Access-Control-Allow-Origin'] = ['*']
-    headers['Access-Control-Allow-Headers'] = ['*']
-    headers['Access-Control-Allow-Methods'] = ['GET, POST, HEAD, OPTIONS']
-    headers['Access-Control-Expose-Headers'] = ['Content-Length, Content-Range']
-    const preflight = details.method === 'OPTIONS'
-    callback({ responseHeaders: headers, ...(preflight ? { statusLine: 'HTTP/1.1 204 No Content' } : {}) })
+    callback(withCors(details.responseHeaders, details.method))
   })
 }
 
@@ -31,8 +23,7 @@ function machineGuid() {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') return resolve('')
     execFile('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { windowsHide: true }, (err, out) => {
-      const match = !err && /MachineGuid\s+REG_SZ\s+([0-9a-f-]+)/i.exec(String(out))
-      resolve(match ? match[1] : '')
+      resolve(err ? '' : parseMachineGuid(out))
     })
   })
 }
@@ -57,14 +48,14 @@ function createWindow() {
 
   // A janela nunca sai do app: links externos (WhatsApp, planos) abrem no navegador do sistema.
   const openOutside = (url) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    if (externalUrl(url)) shell.openExternal(url)
   }
   win.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event, url) => {
-    if (url.startsWith('file://')) return
+    if (isAppUrl(url)) return
     event.preventDefault()
     openOutside(url)
   })
@@ -77,17 +68,42 @@ function createWindow() {
     }
   })
 
+  // Página caiu (memória, GPU): recarrega em vez de deixar a janela preta; até 3 vezes, para não entrar em laço.
+  let crashes = 0
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit' && ++crashes <= 3) win.reload()
+  })
+
   win.loadFile(INDEX)
   return win
+}
+
+/** Só a tela cheia do player; câmera, microfone, localização, notificações etc. ficam negados. */
+function lockPermissions(ses) {
+  ses.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'fullscreen'))
+  ses.setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen')
 }
 
 ipcMain.handle('pulse:machineId', () => machineGuid())
 ipcMain.on('pulse:exit', () => app.quit())
 
-app.whenReady().then(() => {
-  allowCors(session.fromPartition(PARTITION))
-  createWindow()
-})
+// Uma cópia só: duas janelas brigariam pelo mesmo IndexedDB (listas e licença) da sessão persist:pulse.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  let mainWindow = null
+  app.on('second-instance', () => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+  app.whenReady().then(() => {
+    const ses = session.fromPartition(PARTITION)
+    allowCors(ses)
+    lockPermissions(ses)
+    mainWindow = createWindow()
+  })
+}
 
 app.on('window-all-closed', () => app.quit())
 

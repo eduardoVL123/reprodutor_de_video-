@@ -13,6 +13,7 @@
  */
 
 import { exitApp } from '@/services/platform'
+import { isDesktopApp } from '@/services/netEnv'
 
 let isEnabled = false
 let routerRef = null
@@ -871,6 +872,13 @@ function handleBack() {
 function onKeyDown(e) {
   const current = document.activeElement
   const action = getTvAction(e)
+
+  // PC (RFC-027): há teclado físico, então a primeira letra já libera o campo. Na TV ele segue travado até o OK,
+  // para não abrir o teclado do aparelho sem querer.
+  if (isDesktopApp() && isTextField(current) && !isEditingTextField(current) && e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    enterInputEditMode(current)
+    return
+  }
 
   // 1. Campo de texto em MODO DE EDIÇÃO: movimentação livre de cursor e controle do teclado
   if (isEditingTextField(current)) {

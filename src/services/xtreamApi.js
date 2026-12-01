@@ -99,6 +99,13 @@ function isTransportFailure(err) {
   return err.code === ERROR_CODES.HTTP_ERROR && (err.status === 525 || err.status === 526)
 }
 
+const CLOUDFLARE_RETRY_MS = 1500
+
+/** 520–524: erro entre a Cloudflare e o servidor do provedor, quase sempre passageiro (painel instável). */
+function isCloudflareHiccup(err) {
+  return !!err && err.code === ERROR_CODES.HTTP_ERROR && err.status >= 520 && err.status <= 524
+}
+
 /**
  * Requisição genérica ao `player_api.php`.
  * @returns {Promise<{ data: any, resolvedUrl: string|null, downgraded?: boolean }>} `resolvedUrl` só vem
@@ -115,7 +122,14 @@ export async function apiRequest(baseUrl, credentials, { action, params, timeout
   }
 
   try {
-    return await execute(baseUrl)
+    try {
+      return await execute(baseUrl)
+    } catch (err) {
+      // 520–524: a Cloudflare não alcançou o servidor do provedor naquele instante; segundos depois costuma responder.
+      if (!isCloudflareHiccup(err)) throw err
+      await new Promise((resolve) => setTimeout(resolve, CLOUDFLARE_RETRY_MS))
+      return await execute(baseUrl)
+    }
   } catch (err) {
     // Painéis com https quebrado (certificado inválido, redirecionamento) funcionam em http:// (RFC-008).
     // Só rebaixa quando o https nem chegou a responder: um erro HTTP 4xx (ex.: credenciais recusadas)
