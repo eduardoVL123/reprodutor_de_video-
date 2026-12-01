@@ -277,7 +277,8 @@ describe('auditoria RFC-025: aparelhos novos e limpeza', () => {
     const hi = (n, ip) => req('POST', '/v1/hello', { body: { deviceKey: `${'h'.repeat(39)}${n}`, platform: 'android' }, ip })
     for (const n of [1, 2, 3]) expect((await hi(n, `2001:db8:aa:${n}::1`)).status).toBe(200) // /64 diferentes
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect((await hi(4, '2001:db8:aa:4::1')).status).toBe(429) // mesmo /48
+    expect((await hi(4, '2001:db8:aa:4::1')).status).toBe(200) // mesmo /48: entra, mas marcado (fora dos ativos de parceiro)
+    expect((await db.prepare('SELECT bulk_at FROM devices WHERE device_key = ?').bind(`${'h'.repeat(39)}4`).first()).bulk_at).not.toBeNull()
     vi.restoreAllMocks()
     expect((await hi(5, '2001:db8:bb:1::1')).status).toBe(200) // outro /48 segue livre
     expect((await hi(6, '10.60.0.1')).status).toBe(200) // IPv4 não passa por esse limite

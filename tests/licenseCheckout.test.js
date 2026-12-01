@@ -1300,7 +1300,13 @@ describe('revisão de segurança — limites no banco (valem entre isolates do W
     const hello = (h, n) =>
       h(new Request('http://license.test/v1/hello', { method: 'POST', body: JSON.stringify({ deviceKey: `chave-aparelho-${String(n).padStart(4, '0')}`, platform: 'web' }) }), '2001:db8:8::8')
     for (let n = 0; n < 20; n++) expect((await hello(n % 2 ? handle : other, n)).status).toBe(200)
-    expect((await hello(other, 99)).status).toBe(429)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect((await hello(other, 99)).status).toBe(200)
+    // O 21º da rede no dia, somando as duas instâncias, nasce marcado (fora dos ativos de parceiro).
+    const bulkOf = async (k) => (await db.prepare('SELECT bulk_at FROM devices WHERE device_key = ?').bind(k).first()).bulk_at
+    expect(await bulkOf('chave-aparelho-0099')).not.toBeNull()
+    expect(await bulkOf('chave-aparelho-0019')).toBeNull()
+    vi.restoreAllMocks()
   })
 })
 

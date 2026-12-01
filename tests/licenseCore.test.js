@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { openSqlite } from '../server/license/sqlite-d1.mjs'
 import { migrate } from '../server/license/license-db.mjs'
-import { createLicenseHandler } from '../server/license/license-core.mjs'
+import { createLicenseHandler, LIMITS } from '../server/license/license-core.mjs'
 import { licenseSignedText } from '../server/license/license-rules.mjs'
 import { generateCode, CODE_ALPHABET } from '../server/pair/pair-core.mjs'
 
@@ -227,12 +227,48 @@ describe('licença — aparelhos novos por IP (fraude contra parceiro)', () => {
   const access = (deviceKey, ip) => post('/v1/access', { deviceKey, host: 'x.com' }, ip)
   const key = (i) => `${'k'.repeat(60)}${String(i).padStart(4, '0')}`
 
-  it('cada rede IPv6 (/64) cria no máximo 20 aparelhos por dia; os que já existem seguem funcionando', async () => {
+  const bulkOf = async (k) => (await db.prepare('SELECT bulk_at FROM devices WHERE device_key = ?').bind(k).first()).bulk_at
+
+  it('acima de 20 aparelhos novos no dia na mesma rede /64 o aparelho entra, mas marcado (fora dos ativos de parceiro)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (let i = 0; i < 20; i++) expect((await access(key(i), '2001:db8:9::9')).status).toBe(200)
     clock += 2 * 60 * 1000 // passa a janela de 1 minuto: o limite de aparelhos novos é por dia
-    expect((await access(key(20), '2001:db8:9::9')).status).toBe(429)
-    expect((await access(key(0), '2001:db8:9::9')).status).toBe(200)
-    expect((await access(key(20), '2001:db8:8::8')).status).toBe(200)
+    const extra = await access(key(20), '2001:db8:9::9')
+    expect(extra.status).toBe(200)
+    expect(extra.body.trialEndsAt).toBe(clock + 7 * 24 * 3600e3) // teste normal: o cliente não percebe nada
+    expect(await bulkOf(key(19))).toBeNull()
+    expect(await bulkOf(key(20))).toBe(clock)
+    expect((await access(key(21), '2001:db8:8::8')).status).toBe(200) // outra rede, limite próprio
+    expect(await bulkOf(key(21))).toBeNull()
+  })
+
+  it('aparelho marcado não registra entrada de parceiro: inflar ativos por uma rede só não funciona', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await addPartner('parceiro.com', '2026-03-01')
+    const entry = (k) => post('/v1/entry', { deviceKey: k, host: 'parceiro.com' }, '10.9.9.9')
+    handle = createLicenseHandler({ db, now: () => clock, limits: { ...LIMITS, newDevicesPerIPv4Day: 1 } })
+    await post('/v1/hello', { deviceKey: key(0) }, '10.9.9.9')
+    await post('/v1/hello', { deviceKey: key(1) }, '10.9.9.9')
+    clock += 8 * 24 * 3600e3 // depois do teste de 7 dias o acesso vira 'partner'
+    expect((await entry(key(0))).body.recorded).toBe(true)
+    expect((await entry(key(1))).body.recorded).toBe(false)
+  })
+
+  it('teto duro por rede (IPv4 ou /48): acima dele é 429', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    handle = createLicenseHandler({ db, now: () => clock, limits: { ...LIMITS, newDevicesHardPerNetworkDay: 3 } })
+    for (let i = 0; i < 3; i++) expect((await access(key(i), `2001:db8:9:${i}::1`)).status).toBe(200)
+    expect((await access(key(3), '2001:db8:9:3::1')).status).toBe(429) // mesmo /48, outro /64
+    expect((await access(key(0), '2001:db8:9:0::1')).status).toBe(200) // quem já existe segue
+    expect((await access(key(4), '10.1.1.1')).status).toBe(200)
+  })
+
+  it('rede abusando esgota só o teto dos marcados; aparelho de rede normal continua nascendo', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    handle = createLicenseHandler({ db, now: () => clock, limits: { ...LIMITS, newDevicesPerIPv4Day: 1, newDevicesGlobalPerDay: 2 } })
+    for (let i = 0; i < 3; i++) await access(key(i), '10.7.7.7') // 1 normal + 2 marcados (teto dos marcados cheio)
+    expect((await access(key(3), '10.7.7.7')).status).toBe(429)
+    expect((await access(key(4), '10.8.8.8')).status).toBe(200)
   })
 
   it('no dia seguinte o mesmo IP volta a poder criar', async () => {

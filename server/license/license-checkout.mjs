@@ -105,7 +105,7 @@ async function validSignature(request, url, secret) {
   return timingSafeEqualStr(await hmacHex(secret, `${parts.join(';')};`), fields.v1.toLowerCase())
 }
 
-export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret = '', dbLimits = CHECKOUT_DB_LIMITS }) {
+export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret = '', dbLimits = CHECKOUT_DB_LIMITS, alert = (_key, text) => console.warn(text) }) {
   /** Recusa (429) antes de criar o pedido se a rede, o aparelho ou o cartão em geral passaram do limite. */
   /**
    * Tetos que só contam cartão recusado de verdade (noteCardDecline): contar toda tentativa deixava qualquer um, com
@@ -127,7 +127,7 @@ export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret
     if (purchase.method !== 'card') return
     for (const check of declineChecks(purchase.deviceCode)) {
       if (await lockedFor(db, { ...check, now: at })) {
-        if (check.bucket === 'cardAll') console.warn('[checkout] teto geral de cartões recusados atingido: possível teste de cartões')
+        if (check.bucket === 'cardAll') await alert('card-all', '[checkout] teto geral de cartões recusados atingido: possível teste de cartões roubados; o cartão está fechado e só o Pix funciona até a janela passar')
         throw new CheckoutError(429, check.bucket === 'cardAll' ? 'Cartão indisponível no momento. Pague com Pix.' : 'Muitas tentativas. Aguarde um pouco.')
       }
     }
@@ -212,8 +212,8 @@ export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret
     return new CheckoutError(502, 'Não foi possível iniciar o pagamento agora. Tente de novo em instantes.')
   }
 
-  const { subscribe, syncPreapproval, deliverInstallment, recheckInstallments, listSubscriptions, cancelSubscription, cancelForPayer } = createSubscriptionFlow({ db, now, mp, startFailed, declineChecks })
-  const { settle, confirm, status, listOrders, reprocessOrder, recheckRefunds, warnStuckOrders } = createOrderFlow({ db, now, mp, recheckInstallments })
+  const { subscribe, syncPreapproval, deliverInstallment, recheckInstallments, listSubscriptions, cancelSubscription, cancelForPayer } = createSubscriptionFlow({ db, now, mp, startFailed, declineChecks, alert })
+  const { settle, confirm, status, listOrders, reprocessOrder, recheckRefunds, warnStuckOrders } = createOrderFlow({ db, now, mp, recheckInstallments, alert })
 
   /** Cria o pedido e a cobrança. Cartão: a order já volta aprovada, recusada ou pedindo o desafio 3DS. */
   async function start(body, { resellerId = null, origin = '', who = '' } = {}) {
@@ -274,7 +274,7 @@ export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret
     if (!mp || !webhookSecret) return json(503, { error: 'Pagamento indisponível.' })
     if (!(await validSignature(request, url, webhookSecret))) {
       // Segredo errado no painel do Mercado Pago (teste x produção) também cai aqui: sem este aviso, o estorno some calado.
-      console.warn(`[checkout] webhook recusado: assinatura não confere (tipo ${url.searchParams.get('type') || '-'}, id ${url.searchParams.get('data.id') || '-'})`)
+      await alert('webhook-sig', `[checkout] webhook recusado: assinatura não confere (tipo ${url.searchParams.get('type') || '-'}, id ${url.searchParams.get('data.id') || '-'}). Se repetir, confira o MP_WEBHOOK_SECRET.`)
       return json(401, { error: 'Assinatura inválida.' })
     }
     const body = await readJsonBody(request, 16384).catch(() => ({}))
@@ -286,7 +286,7 @@ export function createCheckoutRoutes({ db, now, json, limiter, mp, webhookSecret
     try {
       await handler(String(dataId))
     } catch (err) {
-      console.warn(`[checkout] webhook ${type}: ${err.message}`)
+      await alert(`webhook-error:${type}`, `[checkout] webhook ${type} falhou: ${err.message} (o Mercado Pago reenvia)`)
       return json(500, { error: 'Tente de novo.' })
     }
     return json(200, { received: true })

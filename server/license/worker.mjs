@@ -4,11 +4,15 @@
  * acesso), MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET (RFC-020; vazios = pagamento/webhook desligados), ACCESS_AUD e
  * ACCESS_OWNER_EMAIL (RFC-025: Cloudflare Access do painel do dono) e LICENSE_REPORT_TOKEN (leitura do sócio).
  * Variáveis: LICENSE_CONTACT_URL, MP_PUBLIC_KEY (cartão em /pagar), ACCESS_TEAM e PLAY_URL (link da Google Play).
+ * Avisos ao dono (license-alerts.mjs): segredos TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID; sem eles, só o log.
+ * Tetos de aparelhos novos por dia (license-core.mjs, LIMITS): LICENSE_NEW_DEVICES_PER_DAY (serviço todo),
+ * LICENSE_NEW_DEVICES_PER_IPV4 (limite normal da rede) e LICENSE_NEW_DEVICES_PER_NETWORK_MAX (teto duro da rede).
  * O cron roda de hora em hora; uma vez por dia (6h UTC) ele apaga o que passou dos 24 meses (PRIVACY.md).
  * Limites: os que protegem dinheiro e o painel (novos aparelhos, checkout, token errado) ficam no D1 (rate_limits);
  * os de volume por minuto ficam na memória de cada isolate (um atacante espalhado por vários isolates passa um pouco).
  */
-import { createLicenseHandler, LICENSE_HEADERS, PAGE_HEADERS, SITE_CSP } from './license-core.mjs'
+import { createLicenseHandler, LICENSE_HEADERS, LIMITS, PAGE_HEADERS, SITE_CSP } from './license-core.mjs'
+import { createAlerts, telegramSender } from './license-alerts.mjs'
 import { migrate, purgeExpired } from './license-db.mjs'
 import { createMpClient } from './mp-client.mjs'
 import { PAY_CSP } from './license-checkout.mjs'
@@ -59,6 +63,9 @@ async function ownerGate(request, env) {
   return (await verifyOwner(request.headers.get('Cf-Access-Jwt-Assertion'))) ? null : notFound()
 }
 
+/** Inteiro positivo da variável, ou o padrão (vazia ou inválida não derruba o serviço). */
+const intVar = (raw, fallback) => (/^\d+$/.test(String(raw || '').trim()) && Number(raw) > 0 ? Number(raw) : fallback)
+
 /** Monta o servidor com os segredos e variáveis do Worker (fetch e rotina periódica). */
 function buildHandle(env) {
   // Segredos colados no terminal podem vir com BOM/espaço/quebra de linha (o BOM na LICENSE_SIGNING_KEY derrubou o
@@ -82,6 +89,13 @@ function buildHandle(env) {
     signingKey: v('LICENSE_SIGNING_KEY'),
     rokuApiKey: v('ROKU_API_KEY'),
     rsaKey: v('LICENSE_RSA_KEY'),
+    limits: {
+      ...LIMITS,
+      newDevicesGlobalPerDay: intVar(env.LICENSE_NEW_DEVICES_PER_DAY, LIMITS.newDevicesGlobalPerDay),
+      newDevicesPerIPv4Day: intVar(env.LICENSE_NEW_DEVICES_PER_IPV4, LIMITS.newDevicesPerIPv4Day),
+      newDevicesHardPerNetworkDay: intVar(env.LICENSE_NEW_DEVICES_PER_NETWORK_MAX, LIMITS.newDevicesHardPerNetworkDay),
+    },
+    alert: createAlerts({ db: env.DB, send: telegramSender({ token: v('TELEGRAM_BOT_TOKEN'), chatId: v('TELEGRAM_CHAT_ID') }) }),
   })
 }
 
@@ -126,10 +140,21 @@ export default {
   // inteiras e só precisa rodar uma vez por dia (auditoria 2026-11-11, item 5).
   async scheduled(event, env) {
     await migrate(env.DB)
-    const at = (event && event.scheduledTime) || Date.now()
-    if (new Date(at).getUTCHours() === PURGE_HOUR_UTC) await purgeExpired(env.DB, Date.now())
     if (!handle) handle = buildHandle(env)
-    await handle.recheckRefunds()
-    await handle.warnStuckOrders()
+    const at = (event && event.scheduledTime) || Date.now()
+    // Cada tarefa isolada: uma falhando (Mercado Pago fora, por exemplo) não impede as outras, e o dono fica sabendo.
+    const tasks = [
+      ['limpeza de 24 meses', () => (new Date(at).getUTCHours() === PURGE_HOUR_UTC ? purgeExpired(env.DB, Date.now()) : null)],
+      ['conferência de estornos', () => handle.recheckRefunds()],
+      ['pedidos pagos sem entrega', () => handle.warnStuckOrders()],
+      ['teto de aparelhos novos', () => handle.checkDeviceCap()],
+    ]
+    for (const [name, run] of tasks) {
+      try {
+        await run()
+      } catch (err) {
+        await handle.alert(`cron:${name}`, `[cron] ${name} falhou: ${err && err.message}`)
+      }
+    }
   },
 }

@@ -10,7 +10,7 @@ import { MpError } from './mp-client.mjs'
 import { CheckoutError, ALREADY_RENEWING, REVERSED, DELIVERED_BY } from './license-checkout-shared.mjs'
 
 /** `startFailed` e `declineChecks` vêm de license-checkout.mjs (falha na criação e freio de cartão recusado). */
-export function createSubscriptionFlow({ db, now, mp, startFailed, declineChecks }) {
+export function createSubscriptionFlow({ db, now, mp, startFailed, declineChecks, alert = (_key, text) => console.warn(text) }) {
   /** Aparelho no cartão (R1): assinatura anual no Mercado Pago; cada parcela aprovada soma 1 ano (webhook). */
   async function subscribe(purchase, reply, origin) {
     // Reserva num comando só (vale entre Workers): dois pedidos juntos não criam duas assinaturas no Mercado Pago.
@@ -117,14 +117,14 @@ export function createSubscriptionFlow({ db, now, mp, startFailed, declineChecks
     const signup = await db.prepare('SELECT amount_cents FROM orders WHERE id = ?').bind(sub.id).first()
     const expected = signup ? signup.amount_cents : DEVICE_ANNUAL_PRICE
     if (Math.round(Number(charge.transaction_amount) * 100) !== expected || charge.currency_id !== 'BRL') {
-      console.warn(`[checkout] assinatura ${sub.id}: valor ou moeda da parcela não conferem; não entregue`)
+      await alert(`sub-amount:${charge.id}`, `[checkout] assinatura ${sub.id}: valor ou moeda da parcela não conferem; não entregue`)
       return
     }
     const ref = `authorized_payment:${charge.id}`
     if (await db.prepare('SELECT 1 FROM mp_deliveries WHERE mp_ref = ?').bind(ref).first()) return
     const device = await findDeviceByCode(db, sub.device_code)
     if (!device) {
-      console.warn(`[checkout] assinatura ${sub.id}: parcela paga, mas o aparelho não existe mais`)
+      await alert(`sub-nodevice:${charge.id}`, `[checkout] assinatura ${sub.id}: parcela paga, mas o aparelho não existe mais`)
       return
     }
     const at = now()
@@ -173,8 +173,8 @@ export function createSubscriptionFlow({ db, now, mp, startFailed, declineChecks
       if (/UNIQUE constraint/i.test(String(err && err.message))) return // estorno já tratado
       throw err
     }
-    console.warn(`[checkout] assinatura ${sub.id}: parcela ${charge.id} estornada (${charge.payment.status}); ano revogado`)
-    if (sub.status !== 'cancelled') await cancelSubscription(sub.id).catch((err) => console.warn(`[checkout] assinatura ${sub.id}: não cancelou a renovação (${err.message})`))
+    await alert(`sub-refund:${charge.id}`, `[checkout] assinatura ${sub.id}: parcela ${charge.id} estornada (${charge.payment.status}); ano revogado`)
+    if (sub.status !== 'cancelled') await cancelSubscription(sub.id).catch((err) => alert(`sub-cancel:${sub.id}`, `[checkout] assinatura ${sub.id}: estornada, mas não cancelou a renovação no Mercado Pago (${err.message}); cancele no painel`))
   }
 
   /**

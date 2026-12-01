@@ -201,6 +201,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Link /apk do site (server/license/license-core.mjs, APK_URL) aponta para o R2. no-cache: a borda da Cloudflare
+      # guarda .apk por padrão, e a TV baixaria o APK velho depois de uma versão nova.
+      - name: Enviar APK ao R2 (downloads.pulseplayer.com.br)
+        if: steps.release_key.outputs.available == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::Sem CLOUDFLARE_API_TOKEN: APK não enviado ao R2"; exit 0; fi
+          npx wrangler r2 object put pulse-downloads/pulse-player.apk --file pulse-player.apk \
+            --content-type application/vnd.android.package-archive --cache-control no-cache --remote
+
       - name: Publicar Release com APK para Smart TV (Downloader)
         if: steps.release_key.outputs.available == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         uses: softprops/action-gh-release@v2

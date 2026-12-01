@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 // Requer ffmpeg/ffprobe no PATH. DEMO_FONT pode indicar outra fonte TrueType instalada.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'docs/demo')
-const base = 'https://raw.githubusercontent.com/eduardoVL123/reprodutor_de_video-/main/docs/demo'
+const base = 'https://downloads.pulseplayer.com.br/demo'
 const own = [
   ['hotel-boas-vindas', 'Hotel — Canais internos', 'Boas-vindas ao hóspede', 'Welcome to your stay'],
   ['hotel-servicos', 'Hotel — Canais internos', 'Serviços do hotel', 'Hotel services'],

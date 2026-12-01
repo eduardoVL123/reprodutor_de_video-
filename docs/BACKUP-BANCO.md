@@ -7,21 +7,31 @@ projeto.
 Todos os comandos são **PowerShell**, rodados na raiz do projeto que está publicado (hoje o worktree
 `C:\dev\reprodutor_de_video\.claude\worktrees\project-review-updates-1b0035`; depois do merge, a pasta principal).
 
-## 1. Backup mensal (você roda)
+## 1. Backup semanal automático (tarefa do Windows)
 
-Uma vez por mês, e antes de qualquer mudança grande no banco:
+`scripts/backup-licenca.ps1` exporta o banco para `D:\backups\pulse-license\pulse-license-AAAA-MM-DD.sql`, recusa
+arquivo vazio, registra tudo em `backup.log` na mesma pasta e apaga os com mais de 24 meses (a política de
+privacidade promete apagar dados antigos, `PRIVACY.md`, e um backup velho guardaria o que já foi apagado).
+
+Primeiro backup, na hora (na pasta principal do projeto, depois do merge):
 
 ```powershell
-New-Item -ItemType Directory -Force D:\backups\pulse-license | Out-Null
+powershell -ExecutionPolicy Bypass -File scripts\backup-licenca.ps1
 ```
+
+Agendar todo domingo às 10h. Se o PC estiver desligado, roda assim que ligar:
 
 ```powershell
-npx wrangler d1 export pulse-license --remote --config server/license/wrangler.jsonc --output "D:\backups\pulse-license\pulse-license-$(Get-Date -Format yyyy-MM-dd).sql"
+Register-ScheduledTask -TaskName 'Pulse - backup do banco de licencas' -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File "C:\dev\reprodutor_de_video\scripts\backup-licenca.ps1"') -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 10am) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)
 ```
 
-- Confira que o arquivo tem tamanho maior que zero.
-- Guarde uma cópia fora do PC (pendrive ou nuvem com senha). Apague backups com mais de 24 meses: a política de
-  privacidade promete apagar dados antigos (`PRIVACY.md`), e um backup velho guardaria o que já foi apagado.
+- **Cópia fora do PC:** acrescente `-Copia "<pasta do OneDrive/Google Drive>"` ao `-Argument` acima (ou rode à mão
+  com `-Copia E:\` num pendrive). O arquivo tem dados de clientes: só em nuvem com senha forte e verificação em duas
+  etapas.
+- **Conferir:** `Get-Content D:\backups\pulse-license\backup.log -Tail 5`. "FALHOU ... login" = rode
+  `npx wrangler login` de novo.
+- Rode também à mão antes de qualquer mudança grande no banco.
+- O export trava o banco por alguns segundos enquanto roda; por isso domingo de manhã, fora do pico.
 
 ## 2. Voltar no tempo (até 30 dias, sem arquivo)
 
