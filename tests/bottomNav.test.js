@@ -112,6 +112,17 @@ describe('AccountScreen', () => {
     wrapper.unmount()
   })
 
+  it('no PC (tem navegador) mostra privacidade e site, mesmo sem ser celular (T3, RFC-027)', async () => {
+    window.pulseDesktop = { platform: 'desktop' }
+    const { wrapper, platform } = await mountAccount({ base: 'https://licenca.test', code: 'QDU5NXY7', storeBuild: '1', access: 'trial', phone: false })
+    await wrapper.find('#acc-privacy').trigger('click')
+    expect(platform.openExternal).toHaveBeenCalledWith('https://licenca.test/privacidade')
+    expect(wrapper.find('#acc-site').exists()).toBe(true)
+    expect(wrapper.find('#acc-renew').exists()).toBe(false) // versão da loja: sem preço
+    wrapper.unmount()
+    delete window.pulseDesktop
+  })
+
   it('Sair do app só onde o app consegue se fechar', async () => {
     let { wrapper, platform } = await mountAccount()
     await wrapper.find('#acc-exit').trigger('click')

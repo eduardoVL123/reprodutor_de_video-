@@ -31,6 +31,18 @@ describe('SearchScreen — celular em pé', () => {
     expect(document.getElementById('search-input').getAttribute('data-tv-editing')).toBe('true')
   })
 
+  it('PC: sem teclado a–z na tela; o foco vai direto para o campo, pronto para digitar (T6, RFC-027)', async () => {
+    window.pulseDesktop = { platform: 'desktop' }
+    try {
+      await mountSearch(false)
+      expect(document.activeElement.id).toBe('search-input')
+      expect(document.getElementById('search-input').getAttribute('data-tv-editing')).toBe('true')
+      expect(document.getElementById('kb-a').closest('.desktop\\:hidden')).not.toBeNull()
+    } finally {
+      delete window.pulseDesktop
+    }
+  })
+
   it('TV: o foco vai para o teclado na tela e o campo continua fechado', async () => {
     await mountSearch(false)
     expect(document.activeElement.id).toBe('kb-a')

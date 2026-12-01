@@ -71,4 +71,5 @@ sem nenhuma rota de dados aberta.
 
 ## 5. Outras lojas (depois)
 - [ ] Samsung e LG.
-- [ ] PC (Microsoft Store, RFC-024): em andamento desde 2026-11-05 (etapas 1-3: janela Electron, CORS, integração).
+- [ ] PC (Microsoft Store, RFC-024 + RFC-027): **enviado para certificação em 2026-11-11** (produto "Pulse Play", ID da Store
+      9PC8CLG36ZJ3). Falta a resposta da Microsoft; detalhes em [`docs/lojas/MICROSOFT-STORE.md`](lojas/MICROSOFT-STORE.md).

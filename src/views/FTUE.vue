@@ -95,6 +95,8 @@ function onKeyDown(e) {
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   acceptBtn.value?.focus({ preventScroll: true }) // foco no botão principal sem rolar: a leitura começa pelo título
+  // Janela baixa (PC 1280×720): o botão focado não pode ficar cortado; 'nearest' só rola o que faltar.
+  acceptBtn.value?.scrollIntoView?.({ block: 'nearest' })
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
 </script>

@@ -1,0 +1,8 @@
+{
+  "VITE_DESKTOP_BUILD": "1",
+  "VITE_LICENSE_STORE_BUILD": "1",
+  "VITE_LICENSE_BASE_URL": "https://pulseplayer.com.br",
+  "VITE_LICENSE_PUBLIC_KEY": "lAow07EY0O4Y7M9OnyPYJvis8_hgzw1ow6ak6OIahy4.cMkSKDgEIzDqhBPIPzojjSYkmHJtbLkdQhNI_JwRrz0",
+  "VITE_PAIR_BASE_URL": "https://pulse-pair.pulseplayer.workers.dev",
+  "VITE_DEMO_PLAYLIST_URL": "https://downloads.pulseplayer.com.br/demo/pulse-demo.m3u"
+}

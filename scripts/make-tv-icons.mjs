@@ -176,6 +176,12 @@ const OUTPUTS = [
   [`${STORE}/samsung-fundo-1920x1080.png`, { width: 1920, height: 1080, boxScale: 0 }], // boxScale 0: só o grafite
   [`${STORE}/samsung-icone-512x423.png`, { width: 512, height: 423, boxScale: 0.8 }],
   [`${STORE}/lg-icone-400x400.png`, { width: 400, height: 400 }],
+  // App de PC na Microsoft Store (RFC-027): ícone do .exe/janela e blocos do MSIX.
+  ['desktop/build/icon.png', { width: 256, height: 256 }],
+  ['desktop/build/appx/StoreLogo.png', { width: 50, height: 50 }],
+  ['desktop/build/appx/Square44x44Logo.png', { width: 44, height: 44 }],
+  ['desktop/build/appx/Square150x150Logo.png', { width: 150, height: 150 }],
+  ['desktop/build/appx/Wide310x150Logo.png', { width: 310, height: 150, boxScale: 0.8 }],
 ]
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

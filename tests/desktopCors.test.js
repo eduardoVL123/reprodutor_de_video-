@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url)
 
 function loadMain() {
   const fakeElectron = {
-    app: { whenReady: () => new Promise(() => {}), on: () => {}, quit: () => {} },
+    app: { commandLine: { appendSwitch: () => {} }, requestSingleInstanceLock: () => true, whenReady: () => new Promise(() => {}), on: () => {}, quit: () => {} },
     BrowserWindow: function () {},
     session: {},
     shell: {},
