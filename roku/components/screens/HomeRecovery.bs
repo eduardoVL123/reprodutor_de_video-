@@ -1,0 +1,24 @@
+' Parte do Início que fala com o Roku Pay. O build gratuito (bsconfig.free.json) troca por roku/free/HomeRecovery.bs.
+import "pkg:/source/utils/types.bs"
+import "pkg:/source/license/rokupay.bs"
+
+' Enhanced Subscription Recovery (exigência da Roku): ao abrir, as compras do Roku Pay; renovação em atraso abre o
+' diálogo da Roku para atualizar o cartão (na carência com "Continuar assistindo").
+sub checkRecovery()
+    m.recoveryStore = CreateObject("roSGNode", "ChannelStore")
+    if m.recoveryStore = invalid then return
+    m.recoveryStore.observeField("purchases", "onRecoveryPurchases")
+    m.recoveryStore.command = "getAllPurchases"
+end sub
+
+sub onRecoveryPurchases()
+    list = []
+    node = m.recoveryStore.purchases
+    if node <> invalid then
+        for i = 0 to node.getChildCount() - 1
+            list.push(node.getChild(i).getFields())
+        end for
+    end if
+    state = licensing.recoveryState(list)
+    if state <> "" then m.recoveryStore.request = licensing.recoveryRequest(state)
+end sub

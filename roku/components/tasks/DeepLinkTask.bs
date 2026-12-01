@@ -4,6 +4,14 @@ import "pkg:/source/session/session.bs"
 import "pkg:/source/catalog/catalog.bs"
 import "pkg:/source/parental/parental.bs"
 import "pkg:/source/nav/launch.bs"
+import "pkg:/source/config.bs"
+import "pkg:/source/utils/types.bs"
+import "pkg:/source/net/maskSecrets.bs"
+import "pkg:/source/xtream/errors.bs"
+import "pkg:/source/xtream/api.bs"
+import "pkg:/source/xtream/m3uParser.bs"
+import "pkg:/source/device/secrets.bs"
+import "pkg:/source/license/licensing.bs"
 
 sub init()
     m.top.functionName = "runDeepLink"
@@ -13,6 +21,12 @@ sub runDeepLink()
     link = m.top.link
     store = storage.create()
     current = session.hydrate(store)
+    ' Aparelho sem lista (o da Roku no teste automático, ou quem acha um vídeo da demonstração na busca da Roku): entra
+    ' na lista de demonstração, como o botão do login, para o link tocar. Os termos continuam esperando o aceite.
+    if current = invalid and config.demoPlaylistUrl() <> "" then
+        login = session.login(net.urlTransport(), store, { dns: config.demoPlaylistUrl(), username: "", password: "" })
+        if utils.isObject(login) and login.ok = true then current = session.hydrate(store)
+    end if
     if current = invalid then
         m.top.result = { section: link.section, item: invalid }
         return
@@ -26,5 +40,5 @@ sub runDeepLink()
         hidden = parental.hiddenMap(parental.activeContext(store), ctx.dir)[link.section]
         if not launch.parentalAllows(catalog.categoriesOf(item), hidden) then item = invalid
     end if
-    m.top.result = { section: link.section, item: item }
+    m.top.result = { section: link.section, item: item, demo: licensing.isDemo(current, config.demoPlaylistUrl()) }
 end sub

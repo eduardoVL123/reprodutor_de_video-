@@ -42,6 +42,19 @@ namespace tests
     class LicensingTests extends rooibos.BaseTestSuite
 
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("corpo enviado ao serviço")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("accessBody mantém deviceKey e transactionId em camelCase (o aparelho baixava as chaves de literal)")
+        function _()
+            body = ParseJson(licensing.accessBody("abc", "lista.com", "n1", "t9"))
+            body.setModeCaseSensitive()
+            m.assertEqual(body["deviceKey"], "abc")
+            m.assertEqual(body["transactionId"], "t9")
+            m.assertInvalid(ParseJson(licensing.accessBody("abc", "", "n1", "")).transactionId)
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         @describe("bloqueio (G2)")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
@@ -183,7 +196,7 @@ namespace tests
             m.assertFalse(state.offline)
             m.assertEqual(state.access, "activated")
             m.assertEqual(licensing.blockReason(state, "lista.com", false, 1764000001000#, true), "")
-            again = licensing.loadSaved(store, device.getDeviceKey(store))
+            again = licensing.loadSaved(store)
             m.assertEqual(again.access, "activated")
             m.assertEqual(again.host, "lista.com")
             m.assertEqual(again.activationEndsAt, licensing.number(1767225600000#))
@@ -206,6 +219,19 @@ namespace tests
         function _()
             state = licensing.refresh(tests.licenseTransport({ error: "rede" }), tests.memoryStore(), "https://lic.test", { baseUrl: "lista.com" }, "", 1764000000000#)
             m.assertEqual(licensing.blockReason(state, "lista.com", false, 1764000000000#, true), "offline")
+        end function
+
+        @it("recuperação: inDunning válido é carência, inválido é suspensão; sem atraso, vazio")
+        function _()
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: false }]), "")
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: true }]), "grace")
+            m.assertEqual(licensing.recoveryState([{ status: "Invalid", inDunning: true }, { status: "Valid", inDunning: true }]), "hold")
+            m.assertEqual(licensing.recoveryState([{ status: "Invalid", inDunning: false }]), "")
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: "true" }]), "grace")
+            m.assertEqual(licensing.recoveryState([{ status: "Valid", inDunning: "false" }, { status: "Valid" }]), "")
+            m.assertEqual(licensing.recoveryRequest("grace").params.recoveryContext, "playback")
+            m.assertInvalid(licensing.recoveryRequest("hold").params)
+            m.assertEqual(licensing.recoveryRequest("hold").command, "DoRecovery")
         end function
 
         @it("compra que vai ao serviço: a assinatura válida mais recente; sem nenhuma, vazio")

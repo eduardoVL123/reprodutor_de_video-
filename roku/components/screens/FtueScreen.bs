@@ -4,6 +4,7 @@ import "pkg:/source/ftue/ftue.bs"
 import "pkg:/source/config.bs"
 import "pkg:/source/pairing/pairing.bs"
 import "pkg:/source/device/storage.bs"
+import "pkg:/source/session/session.bs"
 
 ' Medidas de src/views/FTUE.vue em px (1920×1080): painel w-[96rem] px-16 py-12, cabeçalho com ícone 80 e gap 32,
 ' aviso px-8 py-6 com border-l-8, grade de 2 colunas com gap 24, cartões px-6 py-5 com borda 2, rodapé mt-10.
@@ -105,7 +106,12 @@ end sub
 sub accept()
     store = storage.create()
     if store.set(ftue.STORAGE_KEY, ftue.acceptRecord(CreateObject("roDateTime").toISOString())) then
-        m.top.navigate = { action: "replace", screen: phonePairing.loginScreen() }
+        ' Aceite depois de entrar na lista (a MainScene trouxe os termos no lugar do Início): segue para o Início.
+        if session.hydrate(store) <> invalid then
+            m.top.navigate = { action: "reset", screen: "HomeScreen" }
+        else
+            m.top.navigate = { action: "replace", screen: phonePairing.loginScreen() }
+        end if
     else
         showMessage("Não foi possível salvar sua escolha. Tente novamente.", ui.ERROR)
     end if

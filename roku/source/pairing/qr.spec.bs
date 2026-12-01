@@ -5,6 +5,46 @@ namespace tests
     class QrTests extends rooibos.BaseTestSuite
 
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("rects")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+        @it("cobre cada módulo escuro uma vez só, nenhum claro, com menos retângulos que um por trecho de linha")
+        function _()
+            for each text in ["A", "https://pulseplayer.com.br/enviar?codigo=ABCD2345"]
+                rows = qr.matrix(text)
+                n = rows.count()
+                hits = []
+                runs = 0
+                for r = 0 to n - 1
+                    line = []
+                    for c = 0 to n - 1
+                        line.push(0)
+                        if Mid(rows[r], c + 1, 1) = "1" and (c = 0 or Mid(rows[r], c, 1) <> "1") then runs = runs + 1
+                    end for
+                    hits.push(line)
+                end for
+                boxes = qr.rects(rows)
+                for each b in boxes
+                    for y = b.y to b.y + b.h - 1
+                        for x = b.x to b.x + b.w - 1
+                            hits[y][x] = hits[y][x] + 1
+                        end for
+                    end for
+                end for
+                ok = true
+                for r = 0 to n - 1
+                    for c = 0 to n - 1
+                        expected = 0
+                        if Mid(rows[r], c + 1, 1) = "1" then expected = 1
+                        if hits[r][c] <> expected then ok = false
+                    end for
+                end for
+                m.assertTrue(ok)
+                m.assertTrue(boxes.count() < runs)
+            end for
+        end function
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         @describe("matrix")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 

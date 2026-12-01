@@ -5,5 +5,8 @@
     <interface>
         <field id="navigate" type="assocarray" alwaysNotify="true" />
         <field id="params" type="assocarray" onChange="onParams" />
+        <!-- Coluna esquerda da LoginScreen: sem cartão e sem "Digitar manualmente"; Direita no último botão sai. -->
+        <field id="embedded" type="boolean" onChange="render" />
+        <field id="stop" type="boolean" alwaysNotify="true" onChange="onStop" />
     </interface>
 </component>

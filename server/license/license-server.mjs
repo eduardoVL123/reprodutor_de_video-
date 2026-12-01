@@ -32,6 +32,7 @@ const ADMIN_FILES = {
   '/enviar': { file: 'site/enviar.html', type: 'text/html; charset=utf-8' },
   '/cliente': { file: 'site/cliente.html', type: 'text/html; charset=utf-8' },
   '/privacidade': { file: 'site/privacidade.html', type: 'text/html; charset=utf-8' },
+  '/termos': { file: 'site/termos.html', type: 'text/html; charset=utf-8' },
   // Samsung Seller Office pede a política em inglês e em coreano
   '/privacy': { file: 'site/privacy.html', type: 'text/html; charset=utf-8' },
   '/privacy-ko': { file: 'site/privacy-ko.html', type: 'text/html; charset=utf-8' },

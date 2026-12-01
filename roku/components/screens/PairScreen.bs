@@ -3,6 +3,7 @@ import "pkg:/source/utils/types.bs"
 import "pkg:/source/utils/formatTime.bs"
 import "pkg:/source/config.bs"
 import "pkg:/source/pairing/pairing.bs"
+import "pkg:/source/pairing/qr.bs"
 
 ' Medidas de PairPanel.vue no cartão do login (px-14 py-12): título text-tv-lg black, texto text-tv-sm neutral-400,
 ' QR de 20rem (320) com a margem de 4 módulos, à direita o endereço (mono, accent-soft), o código (mono black, tracking)
@@ -12,6 +13,7 @@ const PAD_X = 56
 const PAD_Y = 48
 const QR_BOX = 320
 const AMBER = "0xF59E0BFF"
+const EMBEDDED_W = 560 ' coluna de 672 (w-[84rem] / 2) menos o px-14
 
 sub init()
     m.base = config.pairBaseUrl()
@@ -38,6 +40,13 @@ end sub
 ' Voltando do formulário ("Digitar manualmente"): a espera tinha parado, então pede um código novo.
 sub onFocusChanged()
     if m.state = "away" and m.top.focusedChild <> invalid then start()
+    renderFocus()
+end sub
+
+' A LoginScreen saiu (entrou por outro caminho): a consulta ao servidor para aqui.
+sub onStop()
+    stopTimers()
+    m.run = m.run + 1
 end sub
 
 sub onParams()
@@ -206,6 +215,7 @@ sub render()
     m.card.removeChildrenIndex(m.card.getChildCount(), 0)
     content = CreateObject("roSGNode", "Group")
     width = CARD_W - 2 * PAD_X - 2
+    if m.top.embedded then width = EMBEDDED_W
     m.timeLabel = invalid
 
     mark = content.createChild("Poster")
@@ -252,10 +262,10 @@ sub render()
     m.buttons = []
     if m.state = "starting" or m.state = "waiting" then
         m.buttons.push({ id: "pair-refresh", label: "Novo código", variant: "secondary" })
-        m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
+        if not m.top.embedded then m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
     else if m.state = "expired" then
         m.buttons.push({ id: "pair-refresh", label: "Gerar novo código", variant: "primary" })
-        m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
+        if not m.top.embedded then m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
     else if m.state = "received" then
         m.buttons.push({ id: "pair-accept", label: "Adicionar", variant: "primary" })
         m.buttons.push({ id: "pair-discard", label: "Descartar", variant: "secondary" })
@@ -265,10 +275,10 @@ sub render()
         retry = "Enviar de novo"
         if m.errorKind = "unavailable" then retry = "Tentar de novo"
         m.buttons.push({ id: "pair-retry", label: retry, variant: "primary" })
-        m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
+        if not m.top.embedded then m.buttons.push({ id: "pair-manual", label: "Digitar manualmente", variant: "secondary" })
     end if
     ' Lista de demonstração dos revisores das lojas: no web ela fica no mesmo cartão do login.
-    if m.demoUrl <> "" and (m.state = "starting" or m.state = "waiting" or m.state = "expired" or m.state = "error") then m.buttons.push({ id: "pair-demo", label: "Vídeos de demonstração", variant: "secondary" })
+    if m.demoUrl <> "" and not m.top.embedded and (m.state = "starting" or m.state = "waiting" or m.state = "expired" or m.state = "error") then m.buttons.push({ id: "pair-demo", label: "Vídeos de demonstração", variant: "secondary" })
     x = 0
     for each spec in m.buttons
         button = content.createChild("PulseButton")
@@ -281,6 +291,12 @@ sub render()
     end for
     if m.focusIndex >= m.buttons.count() then m.focusIndex = 0
     contentHeight = y + 50
+    if m.top.embedded then
+        ' Quem desenha o cartão e posiciona a coluna é a LoginScreen.
+        m.card.appendChild(content)
+        renderFocus()
+        return
+    end if
 
     cardHeight = 2 + 2 * PAD_Y + contentHeight
     cardX = (1920 - CARD_W) / 2
@@ -303,26 +319,13 @@ function renderWaiting(parent as object, y as float, width as float) as float
         white.translation = [offset, y + offset]
         white.width = side
         white.height = side
-        ' Um retângulo por trecho escuro de cada linha (bem menos nós que um por módulo).
-        for r = 0 to size - 1
-            line = m.qrRows[r]
-            c = 0
-            while c < size
-                if Mid(line, c + 1, 1) = "1" then
-                    span = 1
-                    while c + span < size and Mid(line, c + span + 1, 1) = "1"
-                        span = span + 1
-                    end while
-                    dark = parent.createChild("Rectangle")
-                    dark.color = ui.BLACK
-                    dark.translation = [offset + (c + 4) * module, y + offset + (r + 4) * module]
-                    dark.width = span * module
-                    dark.height = module
-                    c = c + span
-                else
-                    c = c + 1
-                end if
-            end while
+        ' Áreas escuras juntadas em retângulos de várias linhas (qr.rects): poucos nós para aparelho fraco.
+        for each area in qr.rects(m.qrRows)
+            dark = parent.createChild("Rectangle")
+            dark.color = ui.BLACK
+            dark.translation = [offset + (area.x + 4) * module, y + offset + (area.y + 4) * module]
+            dark.width = area.w * module
+            dark.height = area.h * module
         end for
     else
         ui.panel(parent, "card", 0, y, QR_BOX, QR_BOX)
@@ -338,10 +341,18 @@ function renderWaiting(parent as object, y as float, width as float) as float
         url = ui.text(parent, phonePairing.displayUrl(m.base, m.code), ui.monoFont(28), ui.ACCENT_SOFT, x, y + 36, columnW, 36)
         top = y + 36 + ui.textHeight(url, 36) + 24
         ui.text(parent, "código", ui.font(400, 20), ui.NEUTRAL_500, x, top, columnW, 28)
-        ui.trackedText(parent, m.code, ui.monoFont(64), ui.WHITE, x, top + 32, 19)
-        dot = ui.panelImage(parent, "circle.png", x, top + 140, 12, 12)
+        ' Na coluna estreita o código usa text-tv-xl (40) como o web; sozinho, o tamanho maior.
+        codeSize = 64
+        spacing = 19
+        if m.top.embedded then
+            codeSize = 40
+            spacing = 12
+        end if
+        ui.trackedText(parent, m.code, ui.monoFont(codeSize), ui.WHITE, x, top + 32, spacing)
+        statusY = top + 32 + codeSize * 1.25 + 20
+        dot = ui.panelImage(parent, "circle.png", x, statusY + 8, 12, 12)
         dot.blendColor = ui.ACCENT
-        m.timeLabel = ui.text(parent, "Aguardando · válido por " + utils.formatTime(m.secondsLeft), ui.font(400, 20), ui.TEXT_COLOR, x + 20, top + 132, columnW - 20, 28)
+        m.timeLabel = ui.text(parent, "Aguardando · válido por " + utils.formatTime(m.secondsLeft), ui.font(400, 20), ui.TEXT_COLOR, x + 20, statusY, columnW - 20, 28)
     end if
     return y + QR_BOX + 32
 end function
@@ -384,8 +395,10 @@ function renderError(parent as object, y as float, width as float) as float
 end function
 
 sub renderFocus()
+    ' Na LoginScreen o foco pode estar no formulário ao lado: aí nenhum botão daqui fica aceso.
+    active = not m.top.embedded or m.top.hasFocus()
     for i = 0 to m.buttons.count() - 1
-        m.buttons[i].node.focused = i = m.focusIndex
+        m.buttons[i].node.focused = active and i = m.focusIndex
     end for
 end sub
 
@@ -400,6 +413,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return false
     end if
+    ' Embutida: Direita no último botão sobe para a LoginScreen, que passa o foco ao formulário.
+    if m.top.embedded and key = "right" and m.focusIndex >= m.buttons.count() - 1 then return false
     if key = "left" and m.focusIndex > 0 then m.focusIndex = m.focusIndex - 1
     if key = "right" and m.focusIndex < m.buttons.count() - 1 then m.focusIndex = m.focusIndex + 1
     renderFocus()

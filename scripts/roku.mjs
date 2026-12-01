@@ -5,6 +5,7 @@
 //   test   → envia build/roku/pulse-roku-test.zip ao aparelho; resultado no console 8085
 //   size   → falha se o pacote passar de 4 MB (certificação Roku 3.x)
 //   config → grava build/roku/config/build-config.json (pkg:/build-config.json): o PULSE_PAIR_BASE_URL do .env
+//   config-free → o mesmo com a licença desligada, para o build gratuito (npm run roku:build:free)
 import { statSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
@@ -103,12 +104,15 @@ function runSimulator(zipFile = FILES.test) {
 }
 
 async function main(command) {
+  if (existsSync('.env')) process.loadEnvFile('.env')
   if (command === 'sim') return runSimulator()
   if (command === 'integration') return runIntegration()
-  if (command === 'config') {
-    if (existsSync('.env')) process.loadEnvFile('.env')
+  if (command === 'config' || command === 'config-free') {
     mkdirSync(`${OUT_DIR}/config`, { recursive: true })
-    const data = buildConfig(process.env)
+    // Build gratuito (bsconfig.free.json, sem Roku Pay no pacote): licença sempre desligada, senão o app bloquearia
+    // depois do teste sem ter como assinar.
+    const env = command === 'config-free' ? { ...process.env, PULSE_LICENSE_BASE_URL: '', VITE_LICENSE_BASE_URL: '' } : process.env
+    const data = buildConfig(env)
     const pem = licenseRsaPem(process.env)
     checkLicenseKey(data, pem)
     writeFileSync(`${OUT_DIR}/config/build-config.json`, JSON.stringify(data))
@@ -125,7 +129,7 @@ async function main(command) {
     return
   }
   const outFile = FILES[command]
-  if (!outFile) throw new Error('Uso: node scripts/roku.mjs sim|integration|deploy|test|size|config')
+  if (!outFile) throw new Error('Uso: node scripts/roku.mjs sim|integration|deploy|test|size|config|config-free')
   const host = process.env.ROKU_HOST
   const password = process.env.ROKU_PASSWORD
   if (!host || !password) throw new Error('Defina ROKU_HOST e ROKU_PASSWORD (senha do modo desenvolvedor)')

@@ -314,3 +314,13 @@ describe('authStore — ordem ao trocar de conta (auditoria 11)', () => {
     expect(order).toEqual(['catalogo', 'sessao'])
   })
 })
+
+describe('xtreamListId', () => {
+  it('servidor diferente com o mesmo id antigo ganha outro id; a lista já salva mantém o seu', async () => {
+    const { xtreamListId } = await import('@/stores/authStore')
+    const saved = [{ id: 'list_http___a_b_com_u', type: 'xtream', baseUrl: 'http://a-b.com', username: 'u' }]
+    expect(xtreamListId(saved, 'http://a-b.com', 'u')).toBe('list_http___a_b_com_u')
+    expect(xtreamListId(saved, 'http://a.b.com', 'u')).not.toBe('list_http___a_b_com_u')
+    expect(xtreamListId([], 'http://a.b.com', 'u')).toBe('list_http___a_b_com_u') // sem colisão: id de sempre
+  })
+})

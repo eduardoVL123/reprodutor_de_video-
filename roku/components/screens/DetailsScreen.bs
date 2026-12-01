@@ -33,6 +33,8 @@ sub init()
     m.art.height = 1080
     m.art.opacity = 0.6
     m.art.loadDisplayMode = "scaleToZoom"
+    m.art.loadWidth = m.art.width
+    m.art.loadHeight = m.art.height
     ui.panelImage(m.top, "vignette-h.png", 0, 0, 1920, 1080)
     ui.panelImage(m.top, "vignette-v.png", 0, 0, 1920, 1080)
     m.body = m.top.createChild("Group")
@@ -338,6 +340,8 @@ sub renderEpisode(ep as object, index as integer)
         thumb.width = EPISODE_WIDTH - 2
         thumb.height = 151
         thumb.loadDisplayMode = "scaleToZoom"
+        thumb.loadWidth = thumb.width
+        thumb.loadHeight = thumb.height
         thumb.uri = ep.image
     end if
     ui.panelImage(group, "card-shade.png", 0, 0, EPISODE_WIDTH, 153)

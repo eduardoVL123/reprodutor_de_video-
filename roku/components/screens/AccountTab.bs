@@ -6,7 +6,6 @@ import "pkg:/source/device/storage.bs"
 import "pkg:/source/session/session.bs"
 import "pkg:/source/profiles/profiles.bs"
 import "pkg:/source/config.bs"
-import "pkg:/source/device/device.bs"
 import "pkg:/source/license/licensing.bs"
 
 ' Medidas do AccountScreen.vue em px (1920×1080): coluna de 704 em x 664 (max-w-[56rem] centrado, px-24), linhas
@@ -30,7 +29,12 @@ sub init()
     ' fecharia o app).
     m.focusId = "acc-profile"
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.global.observeField("profile", "onProfileChanged")
+    m.global.observeFieldScoped("profile", "onProfileChanged")
+end sub
+
+' Aba fechada pelo Início (closeTab): sem isto cada abertura seguia ouvindo o perfil e reconstruía escondida.
+sub stopTab()
+    m.global.unobserveFieldScoped("profile")
 end sub
 
 function currentProfile() as object
@@ -41,9 +45,16 @@ end function
 ' Voltando da escolha de perfil: o cartão mostra o perfil novo.
 sub onProfileChanged()
     m.profile = currentProfile()
+    rebuild()
+end sub
+
+' Redesenha tudo (o status da assinatura pode ter mudado); o foco volta ao perfil se o item sumiu ("Assinar").
+sub rebuild()
     m.top.removeChildrenIndex(m.top.getChildCount(), 0)
     m.focusables = {}
     render()
+    m.nav = spatial.create(navItems(), {}, [1920, 1080])
+    if m.focusables[m.focusId] = invalid then m.focusId = "acc-profile"
     renderFocus()
 end sub
 
@@ -83,11 +94,11 @@ sub render()
     addRow("acc-exit", "icon-acc-exit", "Sair do app", top + 310, EXIT_RED, "")
 end sub
 
-' Assinatura (AccountScreen.vue): ponto verde/vermelho, status com a data e o código do aparelho. Sem o botão de
-' renovar (o web também só o mostra no celular). Devolve o y da próxima seção.
+' Assinatura (AccountScreen.vue): ponto verde/vermelho, status com a data e o código do aparelho. Sem assinatura,
+' "Assinar" abre o Roku Pay (exigência da Roku; o web não tem). Devolve o y da próxima seção.
 function renderLicense(top as float) as float
     store = storage.create()
-    state = licensing.loadSaved(store, device.getDeviceKey(store))
+    state = licensing.loadSaved(store)
     status = account.licenseStatus(state)
     heading("ASSINATURA", 668, top)
     cardTop = top + 40
@@ -99,6 +110,7 @@ function renderLicense(top as float) as float
     ui.panel(m.top, dotImage, 689, cardTop + 33, 10, 10)
     label = ui.inlineText(m.top, status.text, ui.font(700, 24), ui.WHITE, 709, cardTop + 20, 36)
     if status.detail <> "" then ui.inlineText(m.top, status.detail, ui.font(400, 20), ui.NEUTRAL_400, 709 + label.boundingRect().width + 8, cardTop + 23, 30)
+    if account.canSubscribe(state) then addButton("acc-subscribe", "Assinar", 1233, cardTop + 15, 110, 46)
     if state.code <> "" then
         codeTop = cardTop + 20 + 36 + 12
         ui.text(m.top, "Código do aparelho", ui.font(400, 20), ui.NEUTRAL_400, 689, codeTop + 3, 320, 30)
@@ -157,7 +169,13 @@ function navItems() as object
     return items
 end function
 
+' Voltando da tela de assinatura (compra ou "Verificar"), o cartão mostra o status novo.
 sub onFocusChanged()
+    if m.top.focusedChild <> invalid and m.awayToSubscribe = true then
+        m.awayToSubscribe = false
+        rebuild()
+        return
+    end if
     renderFocus()
 end sub
 
@@ -185,6 +203,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if m.focusId = "acc-exit" then m.top.navigate = { action: "exit" }
         if m.focusId = "acc-lists" then m.top.navigate = { action: "push", screen: "ListManagerScreen" }
         if m.focusId = "acc-profile" then m.top.navigate = { action: "push", screen: "ProfileScreen" }
+        if m.focusId = "acc-subscribe" then
+            m.awayToSubscribe = true
+            m.top.navigate = { action: "push", screen: "ActivationScreen", params: { reason: "subscribe" } }
+        end if
         return true
     end if
     if key <> "up" and key <> "down" and key <> "left" and key <> "right" then return false

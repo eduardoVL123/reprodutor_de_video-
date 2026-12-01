@@ -429,6 +429,8 @@ sub renderHero()
         poster.height = 448
         poster.opacity = 0.45
         poster.loadDisplayMode = "scaleToZoom"
+        poster.loadWidth = poster.width
+        poster.loadHeight = poster.height
     end if
     ui.panelImage(clip, "hero-fade-r.png", SECTION_LEFT, CONTENT_TOP, SECTION_RIGHT - SECTION_LEFT, 448)
     ui.panelImage(clip, "hero-fade-t.png", SECTION_LEFT, CONTENT_TOP, SECTION_RIGHT - SECTION_LEFT, 448)
@@ -620,6 +622,8 @@ function posterCard(parent as object, item as object, x as float, y as float, ba
         art.width = POSTER_W
         art.height = POSTER_H
         art.loadDisplayMode = "scaleToZoom"
+        art.loadWidth = art.width
+        art.loadHeight = art.height
         art.uri = image
     else
         initial = ui.inlineText(group, UCase(Left(utils.textOr(item.name, "?"), 1)), ui.font(700, 24), ui.NEUTRAL_500, 0, 110, 32)
@@ -650,6 +654,8 @@ function liveCard(parent as object, item as object, x as float, y as float) as o
         art.width = LIVE_W - 2
         art.height = 162
         art.loadDisplayMode = "scaleToZoom"
+        art.loadWidth = art.width
+        art.loadHeight = art.height
         art.uri = image
     else
         mark = group.createChild("Poster")

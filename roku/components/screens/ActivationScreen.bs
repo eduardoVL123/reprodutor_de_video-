@@ -4,6 +4,7 @@ import "pkg:/source/config.bs"
 import "pkg:/source/device/storage.bs"
 import "pkg:/source/session/session.bs"
 import "pkg:/source/license/licensing.bs"
+import "pkg:/source/license/rokupay.bs"
 
 ' Medidas de ActivationRequired.vue (px-24 py-14, max-w-[48rem]): marca, título text-tv-xl, texto text-tv-sm
 ' neutral-300, botões .tv-btn min-w-[16rem] em mt-8 e a linha de status text-tv-meta. Sem o QR do web.
@@ -58,6 +59,11 @@ end sub
 sub onParams()
     params = m.top.params
     if params <> invalid and utils.isString(params.reason) and params.reason <> "" then m.reason = params.reason
+    ' Aberta pela Conta no teste grátis: só mostra os planos (a verificação fecharia a tela, a licença está liberada).
+    if m.reason = "subscribe" then
+        render()
+        return
+    end if
     check()
 end sub
 
@@ -80,7 +86,11 @@ end sub
 sub onPurchases()
     if m.busy <> "checking" or m.licenseTask <> invalid then return
     m.purchasesTimer.control = "stop"
-    runLicense(licensing.activePurchaseId(nodeChildren(m.channelStore.purchases)))
+    purchases = nodeChildren(m.channelStore.purchases)
+    ' Pagamento da renovação recusado: o diálogo da Roku para atualizar o cartão (Enhanced Subscription Recovery).
+    recovery = licensing.recoveryState(purchases)
+    if recovery <> "" then m.channelStore.request = licensing.recoveryRequest(recovery)
+    runLicense(licensing.activePurchaseId(purchases))
 end sub
 
 sub onPurchasesTimeout()
@@ -187,7 +197,11 @@ sub render()
     m.content.removeChildrenIndex(m.content.getChildCount(), 0)
     title = "Assine para continuar"
     text = "O período de teste de 7 dias terminou. Para continuar com esta lista, assine o Pulse Player."
-    if m.reason = "checking" then
+    if m.reason = "subscribe" then
+        title = "Assinar o Pulse Player"
+        text = "Assine para continuar assistindo quando o teste grátis terminar."
+        if m.channelStore = invalid then text = text + " A assinatura não está disponível neste aparelho."
+    else if m.reason = "checking" then
         title = "Verificando a licença"
         text = "Um instante, estamos confirmando este aparelho."
     else if m.reason = "offline" then
@@ -211,7 +225,7 @@ sub render()
     y = y + ui.textHeight(body, 36) + 32
 
     m.buttons = []
-    blocked = m.reason = "blocked"
+    blocked = m.reason = "blocked" or m.reason = "subscribe"
     if blocked and m.busy = "" then
         for each product in m.products
             label = "Assinar · " + utils.textOr(product.name, "Pulse Player")
@@ -226,8 +240,8 @@ sub render()
     checkVariant = "secondary"
     if m.buttons.count() = 0 then checkVariant = "primary"
     m.buttons.push({ id: "activation-retry", label: checkLabel, variant: checkVariant, loading: m.busy = "checking" or m.busy = "buying" })
-    m.buttons.push({ id: "activation-lists", label: "Usar outra lista", variant: "secondary" })
-    if config.demoPlaylistUrl() <> "" then
+    if m.reason <> "subscribe" then m.buttons.push({ id: "activation-lists", label: "Usar outra lista", variant: "secondary" })
+    if config.demoPlaylistUrl() <> "" and m.reason <> "subscribe" then
         demoLabel = "Experimentar demonstração"
         if m.busy = "demo" then demoLabel = "Abrindo demonstração..."
         m.buttons.push({ id: "activation-demo", label: demoLabel, variant: "secondary" })
@@ -266,6 +280,10 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    if key = "back" and m.reason = "subscribe" then
+        m.top.navigate = { action: "back" }
+        return true
+    end if
     if key = "back" then
         ' Sem licença não há para onde voltar: o Voltar só oferece sair do app.
         m.top.navigate = { action: "askExit" }

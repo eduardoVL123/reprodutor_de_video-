@@ -24,6 +24,35 @@ function m3uListId(url) {
   return `list_m3u_${hashText(url)}`
 }
 
+/**
+ * Id da lista Xtream: o da lista já salva do mesmo servidor e usuário (histórico e escolhas dos pais moram nele); o
+ * antigo (símbolos viram "_") quando livre; senão um hash, porque "a-b.com" e "a.b.com" davam o mesmo id e uma lista
+ * apagava a outra.
+ */
+export function xtreamListId(savedLists, baseUrl, username) {
+  const lists = savedLists || []
+  const same = lists.find((l) => l && l.id && l.baseUrl === baseUrl && l.username === username)
+  if (same) return same.id
+  const legacy = `list_${baseUrl}_${username}`.replace(/[^a-z0-9_]/gi, '_')
+  return lists.some((l) => l && l.id === legacy) ? `list_${hashText(`${baseUrl}\n${username}`)}` : legacy
+}
+
+/** Conta ou lista trocada: descarta o catálogo e o player da anterior (sem a store, apaga o catálogo do disco). */
+async function resetLocalState() {
+  try {
+    const catalogStore = useCatalogStore()
+    await catalogStore.resetCatalogState()
+  } catch (_) {
+    await clearCatalog()
+  }
+  try {
+    const player = usePlayerStore()
+    await player.reset()
+  } catch (err) {
+    console.warn('[auth] Falha ao limpar o player:', err)
+  }
+}
+
 function originOf(url) {
   try {
     return new URL(url).origin
@@ -221,18 +250,7 @@ export const useAuthStore = defineStore('auth', () => {
         const parsed = await readM3u(resolved.m3uText)
 
         // Descarta catálogo anterior e importa a lista M3U diretamente (só salva a lista se a importação der certo)
-        try {
-          const catalogStore = useCatalogStore()
-          await catalogStore.resetCatalogState()
-        } catch (_) {
-          await clearCatalog()
-        }
-        try {
-          const player = usePlayerStore()
-          await player.reset()
-        } catch (err) {
-          console.warn('[auth] Falha ao limpar o player:', err)
-        }
+        await resetLocalState()
 
         await importM3uCatalog(resolved.m3uText, { parsed })
 
@@ -271,7 +289,7 @@ export const useAuthStore = defineStore('auth', () => {
         hostLabel = result.baseUrl
       }
       const finalLabel = (label && String(label).trim()) || `${String(resolved.username).trim()} @ ${hostLabel}`
-      const listId = `list_${result.baseUrl}_${String(resolved.username).trim()}`.replace(/[^a-z0-9_]/gi, '_')
+      const listId = xtreamListId(savedLists.value, result.baseUrl, String(resolved.username).trim())
 
       const passwordEnc = await encryptSecret(resolved.password)
 
@@ -320,18 +338,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       // Conta/servidor possivelmente diferente: descarta o catálogo anterior.
-      try {
-        const catalogStore = useCatalogStore()
-        await catalogStore.resetCatalogState()
-      } catch (_) {
-        await clearCatalog()
-      }
-      try {
-        const player = usePlayerStore()
-        await player.reset()
-      } catch (err) {
-        console.warn('[auth] Falha ao limpar o player:', err)
-      }
+      await resetLocalState()
 
       // Sessão só depois da limpeza: se o app fechar no meio, não reabre na conta nova com o catálogo da antiga.
       try {
@@ -386,18 +393,7 @@ export const useAuthStore = defineStore('auth', () => {
           savedAt: new Date().toISOString(),
         }
 
-        try {
-          const catalogStore = useCatalogStore()
-          await catalogStore.resetCatalogState()
-        } catch (_) {
-          await clearCatalog()
-        }
-        try {
-          const player = usePlayerStore()
-          await player.reset()
-        } catch (err) {
-          console.warn('[auth] Falha ao limpar o player:', err)
-        }
+        await resetLocalState()
         await storage.set(SESSION_KEY, await toStoredSession(next))
         // A sessão nova vale já: baixar a M3U aqui deixava o Início carregar seções com a sessão antiga durante o
         // download e gravar a lista velha por cima (auditoria 2026-11-27, item 1). O catálogo baixa a lista nova
@@ -429,18 +425,7 @@ export const useAuthStore = defineStore('auth', () => {
         savedAt: new Date().toISOString(),
       }
 
-      try {
-        const catalogStore = useCatalogStore()
-        await catalogStore.resetCatalogState()
-      } catch (_) {
-        await clearCatalog()
-      }
-      try {
-        const player = usePlayerStore()
-        await player.reset()
-      } catch (err) {
-        console.warn('[auth] Falha ao limpar o player:', err)
-      }
+      await resetLocalState()
       await storage.set(SESSION_KEY, await toStoredSession(next))
 
       session.value = next
@@ -486,18 +471,7 @@ export const useAuthStore = defineStore('auth', () => {
     session.value = null
     error.value = ''
     errorDetail.value = ''
-    try {
-      const catalogStore = useCatalogStore()
-      await catalogStore.resetCatalogState()
-    } catch (_) {
-      await clearCatalog()
-    }
-    try {
-      const player = usePlayerStore()
-      await player.reset()
-    } catch (err) {
-      console.warn('[auth] Falha ao limpar o player:', err)
-    }
+    await resetLocalState()
     try {
       await storage.remove(SESSION_KEY)
     } catch (err) {

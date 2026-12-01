@@ -122,6 +122,27 @@ describe('app Roku — tela de bloqueio só com o Roku Pay (D8)', () => {
   })
 })
 
+describe('app Roku — build gratuito sem Roku Pay (npm run roku:build:free)', () => {
+  // A análise estática da Roku cobra a RP 4.5 (Enhanced Subscription Recovery) de todo pacote que chama o Roku Pay;
+  // a 1ª publicação sai sem assinatura e sem nenhuma dessas chamadas.
+  const ROKU_PAY = /ChannelStore|DoRecovery|inDunning|getAllPurchases|doOrder|getCatalog/
+  it('troca os arquivos do Roku Pay por substitutos sem nenhuma chamada a ele', () => {
+    const free = JSON.parse(readFileSync('bsconfig.free.json', 'utf8'))
+    for (const file of ['source/license/rokupay.bs', 'components/screens/HomeRecovery.bs', 'components/screens/ActivationScreen.bs']) {
+      expect(free.files).toContain(`!${file}`)
+    }
+    for (const stub of ['roku/free/HomeRecovery.bs', 'roku/free/ActivationScreen.bs']) {
+      expect(readFileSync(stub, 'utf8')).not.toMatch(ROKU_PAY)
+    }
+  })
+  it('o Roku Pay só aparece nos arquivos que o build gratuito troca', () => {
+    const swapped = ['roku/source/license/rokupay.bs', 'roku/components/screens/HomeRecovery.bs', 'roku/components/screens/ActivationScreen.bs']
+    const others = ['roku/source/license/licensing.bs', 'roku/components/screens/HomeScreen.bs', 'roku/components/screens/AccountTab.bs']
+    for (const file of swapped) expect(readFileSync(file, 'utf8')).toMatch(ROKU_PAY)
+    for (const file of others) expect(readFileSync(file, 'utf8').replace(/^\s*'.*$/gm, '')).not.toMatch(ROKU_PAY)
+  })
+})
+
 describe('app Roku — controle parental chega a toda Task que filtra', () => {
   it('quem cria uma Task com o campo "parental" preenche esse campo (senão nada é filtrado)', () => {
     const dir = 'roku/components'

@@ -28,10 +28,9 @@ namespace phonePairing
         return CreateObject("roRegex", "^https?:\/\/", "i").replaceAll(phonePairing.pageUrl(base, code), "")
     end function
 
-    ' Onde se entra numa lista: com o serviço configurado, o painel do celular primeiro (o foco do Login.vue é do
-    ' PairPanel); "Digitar manualmente" abre o formulário por cima.
+    ' Onde se entra numa lista: a LoginScreen, que com o serviço configurado põe o painel do celular ao lado do
+    ' formulário (grid-cols-2 do Login.vue).
     function loginScreen() as string
-        if config.pairingEnabled() then return "PairScreen"
         return "LoginScreen"
     end function
 

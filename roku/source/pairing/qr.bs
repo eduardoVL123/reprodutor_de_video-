@@ -324,4 +324,50 @@ namespace qr
         return lost + ratio * 10
     end function
 
+    ' Áreas escuras da matriz em retângulos ({ x, y, w, h } em módulos), cada módulo escuro em exatamente um: a linha
+    ' mais larga possível a partir do primeiro módulo livre, esticada para baixo enquanto a faixa inteira continua escura.
+    ' Bem menos nós que um retângulo por trecho de linha: aparelho fraco (Streaming Stick 3811X) desenha e a Roku lê a
+    ' tela inteira no teste automático de abertura (3.2).
+    function rects(rows as object) as object
+        n = rows.count()
+        used = []
+        for r = 0 to n - 1
+            line = []
+            for c = 0 to n - 1
+                line.push(false)
+            end for
+            used.push(line)
+        end for
+        out = []
+        for r = 0 to n - 1
+            for c = 0 to n - 1
+                if Mid(rows[r], c + 1, 1) = "1" and not used[r][c] then
+                    w = 1
+                    while c + w < n and Mid(rows[r], c + w + 1, 1) = "1" and not used[r][c + w]
+                        w = w + 1
+                    end while
+                    h = 1
+                    while r + h < n and qr.freeRun(rows[r + h], used[r + h], c, w)
+                        h = h + 1
+                    end while
+                    for y = r to r + h - 1
+                        for x = c to c + w - 1
+                            used[y][x] = true
+                        end for
+                    end for
+                    out.push({ x: c, y: r, w: w, h: h })
+                end if
+            end for
+        end for
+        return out
+    end function
+
+    ' Os módulos c a c + w - 1 da linha são todos escuros e ainda sem retângulo.
+    function freeRun(line as string, used as object, c as integer, w as integer) as boolean
+        for x = c to c + w - 1
+            if Mid(line, x + 1, 1) <> "1" or used[x] then return false
+        end for
+        return true
+    end function
+
 end namespace

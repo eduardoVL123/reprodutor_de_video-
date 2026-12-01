@@ -11,8 +11,8 @@ import "pkg:/source/favorites/favorites.bs"
 import "pkg:/source/parental/parental.bs"
 import "pkg:/source/player/playerState.bs"
 import "pkg:/source/config.bs"
-import "pkg:/source/device/device.bs"
 import "pkg:/source/license/licensing.bs"
+import "pkg:/components/screens/HomeRecovery.bs"
 
 ' Medidas da aba Início do web em px (1920×1080): menu w-[7rem] (aberto w-[19rem]), conteúdo a partir de x 176,
 ' destaque com a capa à direita (w-[68%], opacidade 0.35) e .tv-vignette, fileiras com cartões 168×252 (canais 256×144)
@@ -31,8 +31,10 @@ sub init()
     m.tab = "home"
     m.catalogTab = invalid
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.global.observeField("profile", "onProfileChanged")
-    m.global.observeField("parental", "onParentalChanged")
+    ' Scoped: a tela trocada por resetTo/replaceScreen para de ouvir em stopHome (sem isso cada Início antigo seguia
+    ' vivo, recarregando fileiras e consultando a licença).
+    m.global.observeFieldScoped("profile", "onProfileChanged")
+    m.global.observeFieldScoped("parental", "onParentalChanged")
     m.rails = []
     m.heroItem = invalid
     ' Sem histórico (instalação nova) o loadHistory não define: o onHero quebrava com "and" em Invalid e o app fechava.
@@ -56,6 +58,8 @@ sub init()
     m.heroArt.height = 521
     m.heroArt.opacity = 0.35
     m.heroArt.loadDisplayMode = "scaleToZoom"
+    m.heroArt.loadWidth = m.heroArt.width
+    m.heroArt.loadHeight = m.heroArt.height
     ui.panelImage(heroClip, "vignette-h.png", 112, 0, 1808, 496)
     ui.panelImage(heroClip, "vignette-v.png", 112, 0, 1808, 496)
     m.hero = m.content.createChild("Group")
@@ -81,7 +85,7 @@ sub startLicense()
     store = storage.create()
     active = session.hydrate(store)
     if active = invalid then return
-    saved = licensing.loadSaved(store, device.getDeviceKey(store))
+    saved = licensing.loadSaved(store)
     reason = licensing.blockReason(saved, licensing.listHost(active), licensing.isDemo(active, config.demoPlaylistUrl()), licensing.nowMs(), true)
     m.licenseTimer = m.top.createChild("Timer")
     m.licenseTimer.duration = licensing.RECHECK_S
@@ -96,6 +100,8 @@ sub startLicense()
         m.activationTimer.observeField("fire", "onActivationTimer")
         m.activationTimer.control = "start"
     else
+        ' Bloqueado: a ActivationScreen já busca as compras e pede a recuperação; aqui abriria o diálogo duas vezes.
+        checkRecovery()
         refreshLicense()
     end if
 end sub
@@ -606,6 +612,8 @@ function buildCard(parent as object, item as object, live as boolean, x as float
         art.width = width - 2
         art.height = height - 2
         art.loadDisplayMode = "scaleToZoom"
+        art.loadWidth = art.width
+        art.loadHeight = art.height
         if home.isHttpUrl(item.stream_icon) then art.uri = item.stream_icon
         ui.panelImage(group, "card-shade.png", 0, 0, width, height)
         ui.panel(group, "card-mask", 0, 0, width, height)
@@ -628,6 +636,8 @@ function buildHistoryCard(parent as object, item as object, x as float, width as
     art.width = width - 2
     art.height = height - 2
     art.loadDisplayMode = "scaleToZoom"
+    art.loadWidth = art.width
+    art.loadHeight = art.height
     if home.isHttpUrl(item.stream_icon) then art.uri = item.stream_icon
     ui.panelImage(group, "card-shade.png", 0, 0, width, height)
     ui.panel(group, "card-mask", 0, 0, width, height)
@@ -998,6 +1008,16 @@ sub openTab(section as string)
     m.focusId = "tab"
     renderMenu()
     m.catalogTab.setFocus(true)
+end sub
+
+' Tela saindo da pilha (MainScene.stopScreen): fecha a aba e para o que seguiria rodando escondido.
+sub stopHome()
+    closeTab()
+    m.global.unobserveFieldScoped("profile")
+    m.global.unobserveFieldScoped("parental")
+    for each timer in [m.licenseTimer, m.activationTimer, m.entryTimer]
+        if timer <> invalid then timer.control = "stop"
+    end for
 end sub
 
 sub closeTab()
