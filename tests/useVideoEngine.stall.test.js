@@ -90,6 +90,33 @@ describe('useVideoEngine — travamento no meio do episódio', () => {
 })
 
 describe('useVideoEngine — canal ou vídeo que nunca começa', () => {
+  it('suspender durante a abertura bloqueia o timer de partida e eventos atrasados', async () => {
+    vi.useFakeTimers()
+    const { useVideoEngine } = await import('@/composables/useVideoEngine')
+    const engine = useVideoEngine()
+    const { video, state } = fakeVideo()
+    state.paused = true
+    await engine.attachAndPlay(video, { ...EPISODE, fallbackUrl: null })
+    engine.setPlaybackAllowed(false)
+    await vi.advanceTimersByTimeAsync(15000)
+    video.dispatchEvent(new Event('playing'))
+    expect(video.play).not.toHaveBeenCalled()
+    expect(video.pause).toHaveBeenCalled()
+    expect(engine.error.value).toBe('')
+    engine.destroyEngine()
+  })
+
+  it('uma recuperação pendente não chama play enquanto a reprodução está suspensa', async () => {
+    const { engine, video } = await startEpisodeAt(20)
+    engine.setPlaybackAllowed(false)
+    video.play.mockClear()
+    video.dispatchEvent(new Event('error'))
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(video.play).not.toHaveBeenCalled()
+    expect(engine.error.value).toBe('')
+    engine.destroyEngine()
+  })
+
   const LIVE = { primaryUrl: 'http://srv.test/live/u/p/9.m3u8', fallbackUrl: '', isHls: false, section: 'live', containerExtension: 'm3u8' }
 
   it('mostra o erro em menos de 30 segundos (Samsung: a tela responde em até 30 s)', async () => {

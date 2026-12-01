@@ -78,6 +78,7 @@ export function useVideoEngine() {
   let hls = null
   let video = null
   let token = 0
+  let playbackAllowed = true // Home/Pausa bloqueiam também partidas e recuperações já agendadas.
   let nativeErrorListener = null
   let videoListeners = []
 
@@ -220,7 +221,7 @@ export function useVideoEngine() {
     lastDataMark = dataMark()
 
     watchdogTimer = setInterval(() => {
-      if (my !== token || !video) return
+      if (my !== token || !video || !playbackAllowed) return
       if (video.paused || error.value || !gateOpen) {
         stalledSeconds = 0
         return
@@ -447,7 +448,7 @@ export function useVideoEngine() {
   }
 
   function safePlay(my) {
-    if (my !== token || !video) return
+    if (my !== token || !video || !playbackAllowed) return
     let p
     try {
       p = video.play()
@@ -459,6 +460,13 @@ export function useVideoEngine() {
         if (err && err.name !== 'AbortError') console.warn('[player] play() recusado:', err.name)
       })
     }
+  }
+
+  function setPlaybackAllowed(allowed) {
+    playbackAllowed = allowed
+    stalledSeconds = 0
+    lastCurTime = -1
+    if (!allowed && video) video.pause()
   }
 
   function fail(my, reason, detail, triedUrl, ext) {
@@ -534,6 +542,10 @@ export function useVideoEngine() {
     })
     addVideoListener(video, 'playing', () => {
       if (my === token) {
+        if (!playbackAllowed) {
+          video.pause()
+          return
+        }
         gateOpen = true
         completeLoading()
       }
@@ -665,6 +677,10 @@ export function useVideoEngine() {
       })
       addVideoListener(video, 'playing', () => {
         if (my === token) {
+          if (!playbackAllowed) {
+            video.pause()
+            return
+          }
           gateOpen = true
           completeLoading()
         }
@@ -743,6 +759,7 @@ export function useVideoEngine() {
     loadingStage,
     recovering,
     attachAndPlay,
+    setPlaybackAllowed,
     destroyEngine,
     clearError,
   }

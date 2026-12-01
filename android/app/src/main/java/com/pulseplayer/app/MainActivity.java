@@ -31,6 +31,17 @@ public class MainActivity extends BridgeActivity {
     private static final String USER_AGENT = "PulsePlayer/1.1";
 
     @Override
+    protected void load() {
+        // Antes do JS: Android TV pode anunciar toque e UA Mobile, como no emulador.
+        if (OrientationPlugin.isTv(this)) {
+            WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
+            WebSettings settings = webView.getSettings();
+            settings.setUserAgentString(settings.getUserAgentString() + " PulsePlayerTV");
+        }
+        super.load();
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Plugins do próprio app precisam ser registrados antes do Capacitor iniciar.
         registerPlugin(PictureInPicturePlugin.class);

@@ -15,12 +15,12 @@ export function supportsFlexGap(doc = document) {
 }
 
 /**
- * Celular ou tablet (aparelho de mão): Android ou iPhone com tela de toque. TV não tem tela de toque
- * (`maxTouchPoints` 0), mesmo com "Android" e "Mobile" no User-Agent do WebView. Tablet entra junto (RFC-023: deitado
+ * Celular ou tablet (aparelho de mão): Android ou iPhone com tela de toque. A identificação nativa PulsePlayerTV
+ * prevalece: uma TV/emulador pode anunciar toque e "Mobile" no User-Agent. Tablet entra junto (RFC-023: deitado
  * usa o layout do celular deitado; em pé, o do celular em pé). Largura não serve: TVs Android de 960px pegariam a regra.
  */
 export function isPhone(ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints || 0) {
-  return touchPoints > 0 && /iPhone|iPod|Android/i.test(ua)
+  return !/\bPulsePlayerTV\b/i.test(ua) && touchPoints > 0 && /iPhone|iPod|Android/i.test(ua)
 }
 
 /**

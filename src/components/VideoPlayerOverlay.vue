@@ -6,7 +6,7 @@ import { buildStreamUrl } from '@/services/streamUrl'
 import { formatTime } from '@/utils/formatTime'
 import { useVideoEngine, PLAYBACK_ERROR } from '@/composables/useVideoEngine'
 import { registerBackHandler, registerKeyHandler, focusFirstIn, pushFocusScope } from '@/utils/spatialNavigation'
-import { onAppBackground, onPictureInPictureChange, setPictureInPictureEnabled, setPlayerOrientation } from '@/services/platform'
+import { onAppBackground, onAppForeground, onPictureInPictureChange, setPictureInPictureEnabled, setPlayerOrientation } from '@/services/platform'
 import { isPhone } from '@/utils/compat'
 import {
   castMediaFor,
@@ -33,6 +33,7 @@ const {
   recovering,
   attachAndPlay,
   destroyEngine,
+  setPlaybackAllowed,
 } = useVideoEngine()
 
 // Estado do OSD, controles e renderização de frame (RFC-009)
@@ -83,6 +84,8 @@ let popDrawerScope = null
 let popAutoAdvanceScope = null
 let popErrorScope = null
 let cleanupBackground = null
+let cleanupForeground = null
+let appInBackground = false
 let cleanupPip = null
 let cleanupCast = null
 let popCastScope = null
@@ -146,6 +149,7 @@ async function startPlayback() {
   if (lastPlayedToken === player.playToken && !engineError.value) {
     return
   }
+  setPlaybackAllowed(!appInBackground || isInPip.value)
 
   if (videoRef.value && currentTime.value > 15 && duration.value > 0) {
     saveCurrentProgress()
@@ -555,6 +559,8 @@ function playNextNow() {
 
 // Controles de Mídia
 function playVideo() {
+  if (appInBackground && !isInPip.value) return
+  setPlaybackAllowed(true)
   if (videoRef.value && videoRef.value.paused) {
     const p = videoRef.value.play()
     if (p && typeof p.catch === 'function') p.catch(() => {})
@@ -563,7 +569,8 @@ function playVideo() {
 }
 
 function pauseVideo() {
-  if (videoRef.value && !videoRef.value.paused) videoRef.value.pause()
+  setPlaybackAllowed(false)
+  isPaused.value = true
 }
 
 function togglePlayPause() {
@@ -782,8 +789,10 @@ onMounted(() => {
         }
       }
 
-      // Se o OSD estiver oculto e o usuário apertar setas/Enter, o menu volta no último controle usado
-      if (!isOsdVisible.value) {
+      // Home pode revelar o OSD pela pausa enquanto o foco permanece fora do player.
+      const osdLostFocus = document.getElementById('player-osd') &&
+        !document.getElementById('video-player-root')?.contains(document.activeElement)
+      if (!isOsdVisible.value || osdLostFocus) {
         if (action === 'select' || action === 'left' || action === 'right' || action === 'up' || action === 'down') {
           resetOsdTimer()
           nextTick(focusOsdControl)
@@ -810,14 +819,20 @@ onMounted(() => {
 
   // Samsung/LG exigem parar a reprodução quando o app sai da tela; no pop-up do Android ela continua.
   cleanupBackground = onAppBackground(() => {
-    if (player.isOpen) pauseVideo()
+    appInBackground = true
+    if (!isInPip.value) pauseVideo()
+  })
+  cleanupForeground = onAppForeground(() => {
+    appInBackground = false
   })
   cleanupPip = onPictureInPictureChange((active) => {
     isInPip.value = active
     if (active) {
+      setPlaybackAllowed(true)
       isQueueDrawerOpen.value = false
       isOsdVisible.value = false
     } else {
+      if (appInBackground) pauseVideo()
       resetOsdTimer()
     }
   })
@@ -837,6 +852,7 @@ onBeforeUnmount(() => {
   if (cleanupBack) cleanupBack()
   if (cleanupKey) cleanupKey()
   if (cleanupBackground) cleanupBackground()
+  if (cleanupForeground) cleanupForeground()
   if (cleanupPip) cleanupPip()
   setPictureInPictureEnabled(false)
   if (player.isOpen && isPhone()) setPlayerOrientation(false)
